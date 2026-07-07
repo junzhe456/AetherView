@@ -1,43 +1,54 @@
-﻿# AetherView (以太视图)
+# .
 
-一个从零开始学习构建数据可视化大屏的开源项目。
+This template should help get you started developing with Vue 3 in Vite.
 
-## 项目介绍
+## Recommended IDE Setup
 
-**AetherView**（中文名：以太视图）是一个面向零基础学习者的数据大屏开发项目。通过这个项目，你将逐步学习如何使用现代 Web 技术（HTML、CSS、JavaScript 及流行的可视化库）搭建一个完整的、具有实时数据展示能力的数据可视化大屏。
+[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
 
-## 学习目标
+## Recommended Browser Setup
 
-- 理解数据可视化的基本概念与设计原则
-- 掌握使用 ECharts、D3.js 等可视化库绘制各类图表
-- 学习前端工程化与模块化开发
-- 实践数据大屏的布局、响应式设计与交互实现
-- 了解实时数据对接与动态更新机制
+- Chromium-based browsers (Chrome, Edge, Brave, etc.):
+  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
+  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
+- Firefox:
+  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
+  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
 
-## 项目结构（规划中）
+## Type Support for `.vue` Imports in TS
 
+TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+
+## Customize configuration
+
+See [Vite Configuration Reference](https://vite.dev/config/).
+
+## Project Setup
+
+```sh
+npm install
 ```
-AetherView/
-├── index.html          # 主页面
-├── css/                # 样式文件
-├── js/                 # 脚本文件
-├── lib/                # 第三方库
-├── data/               # 示例数据
-└── docs/               # 学习文档
+
+### Compile and Hot-Reload for Development
+
+```sh
+npm run dev
 ```
 
-## 快速开始
+### Type-Check, Compile and Minify for Production
 
-1. 克隆本项目：
-   ```bash
-   git clone https://github.com/junzhe456/AetherView.git
-   ```
-2. 使用浏览器打开 `index.html` 即可预览。
+```sh
+npm run build
+```
 
-## 如何参与
+### Run Unit Tests with [Vitest](https://vitest.dev/)
 
-本项目采用 MIT 开源协议，欢迎提交 Issue 和 Pull Request。如果你是初学者，可以参考 `docs/` 目录下的教程逐步学习。
+```sh
+npm run test:unit
+```
 
-## 许可证
+### Lint with [ESLint](https://eslint.org/)
 
-本项目基于 [MIT 许可证](LICENSE) 开源。
+```sh
+npm run lint
+```

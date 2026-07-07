@@ -1,0 +1,542 @@
+# AetherView / 如意数据大屏 — GitHub 提交与发布流程提示词
+
+> 适用场景：你已经完成了「如意数据大屏」(AetherView) 项目的前端代码，现在要把它
+> 规范地提交到 GitHub 并作为公开开源教学项目发布。本提示词用于指导执行该流程
+> 的开发者（或作为你交给 AI 的完整任务指令）。
+
+---
+
+## 0. 项目基础信息（先抄录一遍，便于写 commit 和仓库说明）
+
+- 项目英文名：AetherView
+- 项目中文名：如意数据大屏
+- 项目定位：一个公开开源的教学型数据大屏项目。用于帮助学生与初学者从 0 到 1
+  学习如何动手制作一个数据可视化大屏（Vue 3 + Vite + TypeScript +
+  Element Plus + ECharts + vue-echarts）。
+- 本地项目路径：`F:\USTB\生产实习\AetherView`
+- 技术栈：Vue 3、Vite、TypeScript、Element Plus、ECharts、vue-echarts、Pinia、
+  Vue Router、Vitest、ESLint / Prettier / Oxlint、Sass
+- 分支名：**master**（已确认 `git branch --show-current` 输出为 `master`）
+- 远程仓库 origin（已存在，优先复用，不要重复创建）：
+  `https://github.com/junzhe456/AetherView.git`
+  - 如果未来用户明确指定了新的仓库路径（例如 `DaPengRuYi/RuyiBigScreen`），
+    再按照用户指令变更远程。未明确指定前，保持当前 `origin`。
+
+---
+
+## 1. 工作目录与基础诊断（第一步必须执行）
+
+在 PowerShell 中，逐条执行（不要用 `&&`，PowerShell 老版本会不兼容，
+用 `;` 或分行执行）：
+
+```powershell
+Set-Location "F:\USTB\生产实习\AetherView"
+Get-Location
+
+# 确认是一个 Git 工作树
+git rev-parse --is-inside-work-tree
+
+# 当前状态（带分支摘要）
+git status --short --branch
+
+# 列出远程
+git remote -v
+
+# 当前分支
+git branch --show-current
+
+# 最近一次提交（如有的话）
+git log -1 --oneline
+```
+
+**要点：**
+
+- 工作目录必须是 `F:\USTB\生产实习\AetherView`，不要在上一层目录操作。
+- `git remote -v` 若已经存在 `origin`，**不要**再执行 `gh repo create` 或
+  `git remote add`，直接走推送流程。
+- 当前分支为 `master`，后续推送时统一写 `git push -u origin master` 或
+  `git push -u origin HEAD`（HEAD 更通用，可自动解析当前分支）。
+
+---
+
+## 2. 检查并完善 `.gitignore`
+
+先查看现有 `.gitignore`：
+
+```powershell
+cat .gitignore
+```
+
+若 `.gitignore` 缺失或内容不完整，**请直接用以下内容重写覆盖**（不要删掉
+已有合理规则；若有冲突，以「本项目实际用到的产物目录」为准补全）：
+
+```
+# ============================================================
+# 日志 / 调试
+# ============================================================
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ============================================================
+# 依赖 / 构建产物 / 测试报告
+# ============================================================
+node_modules
+dist
+dist-ssr
+coverage
+test-results
+playwright-report
+__screenshots__
+.vite
+.cache
+
+# ============================================================
+# 编辑器 / IDE
+# ============================================================
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.tsbuildinfo
+.eslintcache
+
+# ============================================================
+# 系统 / 桌面环境
+# ============================================================
+.DS_Store
+Thumbs.db
+$RECYCLE.BIN/
+
+# ============================================================
+# 环境变量 / 本地配置
+# ============================================================
+.env
+.env.local
+.env.*.local
+
+# ============================================================
+# Vite / 构建临时产物
+# ============================================================
+*.timestamp-*-*.mjs
+
+# ============================================================
+# Cypress / 其他 E2E（若后续接入）
+# ============================================================
+/cypress/videos/
+/cypress/screenshots/
+```
+
+写好 `.gitignore` 之后，用以下命令**验证**关键规则是否生效：
+
+```powershell
+# 应输出 .gitignore 中的匹配行（说明被忽略）
+git check-ignore -v node_modules
+git check-ignore -v dist
+git check-ignore -v test-results
+
+# 应为空输出（说明没有被忽略，会被提交）
+git check-ignore -v package-lock.json
+git check-ignore -v src\plugins\logger.ts
+git check-ignore -v public\mockServiceWorker.js
+```
+
+**验收标准：**
+
+- ✅ `node_modules`、`dist`、`test-results`、`coverage`、`playwright-report`
+  被忽略
+- ✅ `package.json`、`package-lock.json` 未被忽略
+- ✅ `src/plugins/logger.ts`（本项目的日志模块源码）未被忽略
+- ✅ 若存在 `public/mockServiceWorker.js`，未被忽略
+- ✅ `docs/`、`README.md`、`LICENSE`（若有）、`vite.config.ts`、
+  `eslint.config.ts`、`tsconfig.json`、`vitest.config.ts` 等配置文件未被忽略
+- ✅ 如本项目尚未生成 MSW 文件，也不要手动造假；不出现 `public/mockServiceWorker.js`
+  是正常情况（本项目目前使用的是 `services/mock/` 的服务层模拟，不依赖 MSW）。
+
+---
+
+## 3. 关键内容清单（本次必须提交 / 不得提交的内容对照）
+
+### 3.1 必须提交
+
+- `index.html`
+- `package.json`
+- `package-lock.json`
+- `vite.config.ts`
+- `tsconfig.json`、`tsconfig.app.json`、`tsconfig.node.json`、`tsconfig.vitest.json`
+- `eslint.config.ts`
+- `vitest.config.ts`
+- `.prettierrc.json`、`.oxlintrc.json`
+- `.editorconfig`
+- `.gitattributes`
+- `.gitignore`
+- `env.d.ts`
+- `auto-imports.d.ts`（unplugin-auto-import 产物，但本项目提交以方便开箱即用）
+- `components.d.ts`（unplugin-vue-components 产物，同理）
+- `README.md`
+- `LICENSE`（如有，缺失可补一份 MIT）
+- `docs/`（包含所有教学提示词）
+- `src/` 全部源码：
+  - `src/main.ts`
+  - `src/App.vue`
+  - `src/views/Dashboard.vue`
+  - `src/router/index.ts`
+  - `src/stores/`（counter.ts / dashboard.ts / index.ts）
+  - `src/services/`（api、mock、http、factory）
+  - `src/components/`（charts / widgets / common）
+  - `src/composables/`
+  - `src/plugins/`（echarts.ts / element-plus.ts / logger.ts）
+  - `src/types/`
+  - `src/utils/`
+  - `src/assets/styles/`
+  - `src/__tests__/`
+- `public/`（favicon.ico 等静态资源；若引入 MSW 则也包含
+  `public/mockServiceWorker.js`）
+- `.vscode/extensions.json`（其他 `.vscode/*` 已忽略）
+
+### 3.2 必须忽略
+
+- `node_modules/`
+- `dist/`
+- `dist-ssr/`
+- `coverage/`
+- `test-results/`
+- `playwright-report/`
+- `__screenshots__/`
+- `.vite/`
+- `*.log`
+- `.env`、`.env.local`、`.env.*.local`
+- `.DS_Store`、`Thumbs.db`
+- `*.tsbuildinfo`、`.eslintcache`
+
+### 3.3 对 `src/logs/logger.ts` 的特殊说明
+
+提示词中使用 `src/logs/logger.ts` 作为「源码日志模块应当被提交」的
+**典型示例**。在本项目中，对应实际路径为
+[src/plugins/logger.ts](file:///F:/USTB/生产实习/AetherView/src/plugins/logger.ts)。
+请把检查命令中的路径替换为：
+
+```powershell
+git check-ignore -v src\plugins\logger.ts
+```
+
+若该命令**无输出**（未被忽略），即通过。
+
+---
+
+## 4. 提交前验证（必须全部通过才能 commit）
+
+### 4.1 安装依赖（首次或依赖变更）
+
+```powershell
+Set-Location "F:\USTB\生产实习\AetherView"
+npm install
+```
+
+### 4.2 运行 lint
+
+```powershell
+npm run lint
+```
+
+- 若报出 oxlint 或 eslint 错误，按提示最小修复；不要为了绕过去直接
+  改 lint 规则。
+- 与本次教学无关的、历史遗留的警告可以保留，但错误必须修复。
+
+### 4.3 运行单元测试
+
+```powershell
+npm run test:unit
+```
+
+- Vitest 默认会跑 `src/__tests__/App.spec.ts`。
+- 若测试失败，先读错误信息再修；不要跳过 `test:unit`。
+
+### 4.4 运行 build
+
+```powershell
+npm run build
+```
+
+- 产物会生成到 `dist/`，该目录**不能提交**（`.gitignore` 已排除）。
+- `build` 必须成功，说明 TypeScript 类型检查 + Vite 打包都没有问题。
+
+### 4.5 E2E（可选，视环境而定）
+
+本项目暂未集成 Playwright / Cypress 的 E2E。如未来引入，再执行：
+
+```powershell
+npm run test:e2e
+```
+
+---
+
+## 5. 查看「本次要提交的内容清单」
+
+验证全部通过后，再执行：
+
+```powershell
+git status --short
+git diff --stat
+```
+
+认真扫视一遍输出，确认没有意外的敏感文件（环境变量、本地配置、大文件）、
+也没有 `node_modules/`、`dist/` 之类产物。
+
+- `??` 开头的行代表**未被跟踪**的新文件；如果是第 3.1 节要求提交的
+  内容，会被 `git add -A` 收录。
+- ` M` 或 `D` 等修改/删除属于工作区对历史文件的改动，请人工扫一眼是否合理。
+
+---
+
+## 6. 写入提交
+
+### 6.1 暂存
+
+```powershell
+git add -A
+git status --short
+```
+
+再扫一眼 `git status --short`，确保所有 `??` 的内容都是第 3.1 节中
+需要提交的；若出现了不该提交的文件（例如误生成的 log），用：
+
+```powershell
+# 单个文件解除暂存
+git reset HEAD -- 不该提交的文件路径
+
+# 目录解除暂存（如误把 dist 加进来）
+git rm -r --cached dist
+```
+
+### 6.2 提交
+
+根据本次改动内容，**选择一条合适的** commit message（全中文，
+描述要具体）：
+
+- 第一次提交全部源码时使用：
+
+  ```
+  git commit -m "初始化如意数据大屏前端项目（AetherView）"
+  ```
+
+- 若本次只在补充 / 修改 `docs/` 的提示词，使用：
+
+  ```
+  git commit -m "docs: 补充 GitHub 提交流程提示词"
+  ```
+
+- 若本次是修复 bug / 加图表组件等，使用带领域前缀的简短中文描述，例如：
+
+  ```
+  git commit -m "feat(图表): 为 Dashboard 新增 Gauge 实时监控仪表盘"
+  git commit -m "fix(构建): 修复 package.json JSON 格式错误，补全 dev/build 脚本"
+  git commit -m "chore(日志): 将 log4js 改为浏览器兼容的 BrowserLogger"
+  ```
+
+### 6.3 提交后再确认
+
+```powershell
+git log -1 --oneline
+git status --short --branch
+```
+
+确保工作区干净（或只剩 `M README.md` 这种本提示词允许的改动）。
+
+---
+
+## 7. 推送至 GitHub
+
+### 7.1 检查是否已经存在远程 origin
+
+```powershell
+git remote -v
+```
+
+本项目实际情况：**已有 origin**，指向
+`https://github.com/junzhe456/AetherView.git`。因此**不要**再执行
+`gh repo create` 或 `git remote add origin ...`，直接推送即可。
+
+### 7.2 检查 GitHub CLI 登录状态（可选，仅在 origin 不存在时需要）
+
+```powershell
+gh auth status
+```
+
+- 若未登录，先执行 `gh auth login`，选择「GitHub.com」、「HTTPS」、
+  「用浏览器登录」。
+- **注意：创建仓库时必须使用用户指定的仓库名称；当前项目使用已有仓库，
+  无需再创建。**
+
+### 7.3 推送
+
+```powershell
+# 第一次推送（关联 master 分支）
+git push -u origin master
+
+# 或用更通用的 HEAD：
+git push -u origin HEAD
+```
+
+- 如果推送超时或报错，**不要立刻重复创建仓库**，先查远程分支状态：
+
+  ```powershell
+  git ls-remote --heads origin
+  ```
+
+  - 若已经存在 `refs/heads/master`，说明分支已在远端存在，可用精确
+    推送：
+
+    ```powershell
+    git push origin HEAD:master --verbose
+    ```
+
+  - 若不存在任何 `refs/heads/*`，说明仓库为空分支，重新执行
+    `git push -u origin master` 即可。
+
+- 如果报身份验证失败（HTTPS 密码认证已在 GitHub 废弃），走
+  `gh auth login` 或改用 Personal Access Token 作为密码。
+
+---
+
+## 8. 推送后的状态确认
+
+```powershell
+git status --short --branch
+git remote -v
+git ls-remote --heads origin
+```
+
+**验收标准：**
+
+- `git status --short --branch` 显示 `## master...origin/master`
+  且无工作区未提交更改（或只有本次预期内的改动）。
+- `git ls-remote --heads origin` 能看到 `refs/heads/master` 一条记录。
+- 用浏览器打开 `https://github.com/junzhe456/AetherView` 可以看到
+  最新的 commit 和正确的目录结构。
+
+---
+
+## 9. README / 仓库元数据（可选但推荐的收尾动作）
+
+如果本次提交后，`README.md` 还是 `vue-create` 的默认模板，建议再补一次
+提交（可以和代码提交分开做）：
+
+1. 把项目标题改为 `AetherView 如意数据大屏`。
+2. 在 README 中写一段「项目简介 / 技术栈 / 快速开始 / 目录结构 /
+   License」等内容（中文即可）。
+3. 建议添加 `LICENSE` 文件（推荐 MIT）。
+4. 提交信息：
+
+   ```powershell
+   git add -A
+   git commit -m "docs: 完善 README 与项目元信息"
+   git push
+   ```
+
+---
+
+## 10. 风险与易错点回顾（再次核对一次，避免踩坑）
+
+| 编号 | 场景 | 本项目正确做法 |
+| --- | --- | --- |
+| 1 | 项目目录 | 必须在 `F:\USTB\生产实习\AetherView`，不要误在上一层操作 |
+| 2 | Git 初始化 | 已存在 `.git`，不要再 `git init` |
+| 3 | 远程仓库 | 已有 `origin` → 直接 `git push -u origin master`，不要 `gh repo create` |
+| 4 | 用户身份 | 若 commit 报 `Author identity unknown`，使用**仓库级**配置：<br>`git config user.name "你的GitHub昵称"`<br>`git config user.email "你的邮箱"` |
+| 5 | `.gitignore` 与 add 顺序 | `.gitignore` 先写好，再执行 `git add -A`；若已经误暂存产物，用<br>`git rm -r --cached node_modules` 解除暂存 |
+| 6 | PowerShell 旧版 | 不要使用 `cmd1 && cmd2`，分行或 `;` 连接 |
+| 7 | 日志模块 | `src/plugins/logger.ts` 是**源码**，要提交；根目录运行时产出的 `*.log` 文件不要提交 |
+| 8 | 依赖与构建产物 | `node_modules/`、`dist/`、`coverage/`、`test-results/` 一律不要提交 |
+| 9 | 环境变量 | `.env`、`.env.local`、`.env.*.local` 不要提交；`.env.development`
+     若为公开默认值可提交（本项目目前仅有 `.env.development`，内容为
+     `VITE_APP_TITLE=...`，不包含密钥，可以保留提交） |
+| 10 | 破坏性命令 | 永远不要用 `git reset --hard`、`git checkout -- .` 破坏用户已有的工作 |
+
+---
+
+## 11. 完成后必须输出的交付摘要
+
+在流程完成后，整理并把以下内容输出给用户：
+
+- 本地项目路径：`F:\USTB\生产实习\AetherView`
+- 当前分支：`master`
+- GitHub 仓库地址：`https://github.com/junzhe456/AetherView.git`
+- 本次 commit hash：`git rev-parse HEAD` 取前 7 位
+- 已推送到的远程分支：`origin/master`
+- 已运行的验证命令：`npm install`、`npm run lint`、`npm run test:unit`、
+  `npm run build`（如有 E2E，也要列出）
+- 哪些文件被提交：参考第 3.1 节摘要（建议用 `git diff --stat HEAD~1 HEAD`
+  或初次提交时用 `git ls-tree -r --name-only HEAD | measure-object -line`
+  做数量统计）
+- 哪些文件被忽略：`node_modules/`、`dist/`、`coverage/`、`test-results/`、
+  `*.log`、`.env*` 等
+- 当前 `git status --short --branch` 的最终结果
+- 是否存在未完成事项（例如「README 需要后续进一步美化」、「LICENSE 待补」等）
+
+---
+
+## 12. 一个完整的「从头执行」命令清单（PowerShell 版本）
+
+> 说明：已经验证过仓库状态与 origin，你可以把下面的命令作为「操作剧本」，
+> 按顺序在 PowerShell 中逐条执行。
+
+```powershell
+# 1) 进入项目根目录
+Set-Location "F:\USTB\生产实习\AetherView"
+Get-Location
+
+# 2) 确认是 Git 工作树
+git rev-parse --is-inside-work-tree
+
+# 3) 诊断当前状态
+git status --short --branch
+git remote -v
+git branch --show-current
+
+# 4) 检查/完善 .gitignore（如有缺失则写入第 2 节提供的内容）
+cat .gitignore
+
+# 5) 校验忽略规则
+git check-ignore -v node_modules
+git check-ignore -v dist
+git check-ignore -v test-results
+git check-ignore -v package-lock.json
+git check-ignore -v src\plugins\logger.ts
+
+# 6) 安装依赖
+npm install
+
+# 7) 验证（全部必须通过）
+npm run lint
+npm run test:unit
+npm run build
+
+# 8) 再次查看待提交清单，确认内容合理
+git status --short
+git diff --stat
+
+# 9) 暂存 + 提交
+git add -A
+git status --short
+git commit -m "初始化如意数据大屏前端项目（AetherView）"
+
+# 10) 推送（已存在 origin，直接推送）
+git push -u origin master
+
+# 11) 状态确认
+git status --short --branch
+git remote -v
+git ls-remote --heads origin
+git rev-parse HEAD
+```
+
+执行完毕后，按第 11 节输出交付摘要即可。

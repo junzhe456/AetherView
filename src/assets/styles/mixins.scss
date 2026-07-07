@@ -1,0 +1,87 @@
+// SCSS Mixins
+
+// 响应式断点
+@mixin mobile {
+  @media (max-width: 768px) {
+    @content;
+  }
+}
+
+@mixin tablet {
+  @media (max-width: 1200px) {
+    @content;
+  }
+}
+
+@mixin desktop {
+  @media (min-width: 1201px) {
+    @content;
+  }
+}
+
+// 卡片悬停效果
+@mixin card-hover {
+  transition: all var(--transition-medium);
+  &:hover {
+    border-color: var(--primary-light);
+    box-shadow: var(--shadow-heavy);
+    transform: translateY(-4px);
+  }
+}
+
+// 渐变边框
+@mixin gradient-border($color1, $color2) {
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, $color1, $color2);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+// 文字渐变
+@mixin text-gradient($color1, $color2) {
+  background: linear-gradient(90deg, $color1, $color2);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+// 卡片入场动画
+@mixin card-enter-animation($delay: 0s) {
+  opacity: 0;
+  transform: translateY(20px);
+  animation: cardFadeInUp 0.6s ease forwards;
+  animation-delay: $delay;
+}
+
+@keyframes cardFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+// 数字滚动动画
+@keyframes numberPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+// 脉冲动画
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}

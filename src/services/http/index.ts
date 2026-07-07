@@ -1,0 +1,1 @@
+export { http, default as axiosInstance } from './axios'

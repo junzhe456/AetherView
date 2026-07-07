@@ -1,0 +1,680 @@
+AetherView (以太视图) 数据大屏项目 - Vue 3 实施方案提示词
+项目角色设定
+你是一名全栈开发工程师，负责基于 Vue 3 技术栈实现一个完整的数据可视化大屏项目。项目名称为 AetherView (以太视图)，目标是创建一个用于学习数据大屏开发的现代化、模块化的前端应用。
+一、项目概述
+1.1 核心目标
+实现一个美观、响应式的数据可视化大屏
+采用 Vue 3 全家桶技术栈，遵循企业级开发规范
+支持从 Mock 数据平滑切换到真实 API
+集成完整的测试系统、日志系统和代码质量工具
+模块化开发，代码结构清晰，便于学习和维护
+1.2 技术栈要求
+框架: Vue 3 + Composition API
+构建工具: Vite 5.x (最新稳定版)
+开发语言: TypeScript (推荐) 或 JavaScript
+状态管理: Pinia (Vuex 5)
+UI 组件库: Element Plus 2.x (中文友好，功能完整)
+数据可视化: ECharts 5.x + Vue-ECharts 封装
+HTTP 客户端: Axios + 拦截器封装
+路由管理: Vue Router 4.x (如需多页面)
+测试框架: Vitest + Vue Test Utils + Testing Library
+日志系统: log4js-browser (浏览器适配版)
+代码质量: ESLint (Vue 3 规则) + Prettier + Stylelint
+Git 钩子: Husky + lint-staged
+CSS 方案: CSS 变量 + SCSS/Sass (可选)
+环境变量: dotenv 管理
+1.3 浏览器兼容性
+Chrome 90+
+Firefox 88+
+Edge 90+
+Safari 14+
+二、项目初始化与配置
+2.1 创建项目
+# 在 AetherView 目录下创建 Vue 3 + TypeScript 项目
+npm create vue@latest aetherview-vue -- --typescript --pinia --eslint --prettier
+
+# 或使用 Vite 模板
+npm create vite@latest aetherview-vue -- --template vue-ts
+2.2 安装核心依赖
+cd aetherview-vue
+
+# UI 组件库
+npm install element-plus @element-plus/icons-vue
+
+# 数据可视化
+npm install echarts vue-echarts
+
+# HTTP 客户端
+npm install axios
+
+# 状态管理
+npm install pinia
+
+# 路由
+npm install vue-router
+
+# 开发工具
+npm install -D sass vite-plugin-mock @types/node
+npm install -D vitest @vue/test-utils @testing-library/vue jsdom
+npm install -D log4js-browser
+npm install -D husky lint-staged
+2.3 配置文件
+创建以下配置文件：
+vite.config.ts - Vite 构建配置
+tsconfig.json - TypeScript 配置
+env.development / env.production - 环境变量
+.eslintrc.js - ESLint 规则
+.prettierrc - 代码格式化配置
+.stylelintrc - CSS 检查配置
+.husky/ - Git 钩子脚本
+三、目录结构规范
+3.1 标准结构
+aetherview-vue/
+├── public/                    # 静态资源
+├── src/
+│   ├── App.vue               # 根组件
+│   ├── main.ts              # 应用入口
+│   ├── assets/              # 项目资源
+│   │   ├── images/          # 图片资源
+│   │   ├── fonts/           # 字体文件
+│   │   └── styles/          # 全局样式
+│   │       ├── index.scss   # 主样式文件
+│   │       ├── variables.scss # CSS 变量
+│   │       └── mixins.scss  # SCSS 混合
+│   ├── components/          # 通用组件
+│   │   ├── layout/          # 布局组件
+│   │   │   ├── Header.vue   # 头部
+│   │   │   ├── Sidebar.vue  # 侧边栏（可选）
+│   │   │   └── Footer.vue   # 页脚
+│   │   ├── charts/          # 图表组件
+│   │   │   ├── BaseChart.vue        # 基础图表封装
+│   │   │   ├── LineChart.vue        # 折线图
+│   │   │   ├── BarChart.vue         # 柱状图
+│   │   │   ├── PieChart.vue         # 饼图
+│   │   │   ├── MapChart.vue         # 地图
+│   │   │   └── GaugeChart.vue       # 仪表盘
+│   │   ├── widgets/         # 业务组件
+│   │   │   ├── StatCard.vue         # 统计卡片
+│   │   │   ├── DataTable.vue        # 数据表格
+│   │   │   └── TimeRangePicker.vue  # 时间选择器
+│   │   └── common/          # 公共组件
+│   │       ├── Loading.vue          # 加载动画
+│   │       ├── ErrorBoundary.vue    # 错误边界
+│   │       └── EmptyState.vue       # 空状态
+│   ├── views/               # 页面视图
+│   │   └── Dashboard.vue    # 数据大屏主页面
+│   ├── composables/         # Composition API 组合函数
+│   │   ├── useChart.ts      # 图表逻辑复用
+│   │   ├── useDataFetch.ts  # 数据获取逻辑
+│   │   ├── useLogging.ts    # 日志逻辑
+│   │   ├── useTheme.ts      # 主题切换
+│   │   └── useResize.ts     # 响应式尺寸
+│   ├── stores/              # Pinia 状态管理
+│   │   ├── index.ts         # store 出口
+│   │   ├── dashboard.ts     # 仪表盘状态
+│   │   ├── chart-config.ts  # 图表配置
+│   │   ├── user.ts          # 用户状态
+│   │   └── settings.ts      # 系统设置
+│   ├── services/            # 数据服务层
+│   │   ├── api/             # API 接口定义
+│   │   │   ├── types/       # TypeScript 类型定义
+│   │   │   ├── dashboard.ts # 仪表盘接口
+│   │   │   ├── user.ts      # 用户接口
+│   │   │   └── index.ts     # 统一导出
+│   │   ├── mock/            # Mock 数据实现
+│   │   │   ├── dashboard.mock.ts
+│   │   │   ├── user.mock.ts
+│   │   │   └── index.ts
+│   │   ├── real/            # 真实 API 实现（预留）
+│   │   └── http/            # HTTP 封装
+│   │       ├── axios.ts     # Axios 实例
+│   │       ├── interceptors.ts # 拦截器
+│   │       └── index.ts
+│   ├── utils/               # 工具函数
+│   │   ├── logger.ts        # 日志工具
+│   │   ├── formatters.ts    # 数据格式化
+│   │   ├── validators.ts    # 数据验证
+│   │   ├── constants.ts     # 常量定义
+│   │   └── helpers.ts       # 辅助函数
+│   ├── router/              # 路由配置
+│   │   └── index.ts
+│   ├── types/               # 全局类型定义
+│   │   ├── chart.d.ts       # 图表类型
+│   │   ├── api.d.ts         # API 类型
+│   │   └── global.d.ts      # 全局类型
+│   ├── plugins/             # Vue 插件
+│   │   ├── element-plus.ts  # Element Plus 引入
+│   │   ├── echarts.ts       # ECharts 插件
+│   │   └── logger.ts        # 日志插件
+│   └── tests/               # 测试文件
+│       ├── unit/            # 单元测试
+│       ├── integration/     # 集成测试
+│       ├── e2e/             # E2E 测试（可选）
+│       └── fixtures/        # 测试数据
+├── docs/                    # 项目文档
+├── scripts/                 # 构建脚本
+├── .github/                 # GitHub 工作流
+└── dist/                    # 构建输出
+3.2 命名规范
+文件命名: 大驼峰 ComponentName.vue / utilName.ts
+组件命名: 大驼峰，与文件名一致
+CSS 类名: BEM 规范 block__element--modifier
+变量命名: 小驼峰 camelCase
+常量命名: 全大写 CONSTANT_NAME
+接口命名: 大驼峰 IInterfaceName
+四、核心功能实现要求
+4.1 数据大屏布局设计
+4.1.1 主页面结构
+采用网格布局，支持卡片拖拽和尺寸调整（预留功能）
+头部区域：项目标题、时间显示、用户信息、主题切换
+主体区域：3×3 网格卡片布局
+底部区域：系统状态、数据更新时间、版权信息
+4.1.2 响应式设计
+桌面端：3×3 网格，卡片尺寸自适应
+平板端：2×N 网格，重新排列
+移动端：单列布局，卡片垂直堆叠
+4.2 图表组件要求
+4.2.1 基础图表封装
+创建 BaseChart.vue 组件，提供：
+统一的尺寸响应处理
+加载状态显示
+错误边界处理
+主题适配（浅色/深色）
+工具栏（下载、刷新、全屏）
+4.2.2 具体图表类型
+实现以下图表（使用 ECharts）：
+销售额趋势图（折线图）
+支持双线对比（线上/线下）
+时间范围选择
+数据点悬停详情
+
+用户分布图（饼图/环形图）
+支持图例交互
+百分比显示
+点击下钻（预留）
+
+地区热力图（地图）
+中国地图展示
+颜色渐变表示热度
+悬浮显示地区详情
+
+项目进度图（甘特图/条形图）
+横向进度条
+不同颜色表示状态
+里程碑标记
+
+实时监控仪表盘（仪表盘）
+环形进度指示
+阈值告警显示
+实时数据刷新
+
+4.3 数据服务层实现
+4.3.1 服务抽象层
+// services/api/dashboard.ts
+export interface IDashboardService {
+  getSalesData(params: SalesParams): Promise<SalesData[]>;
+  getUserDistribution(params: UserParams): Promise<UserDistribution>;
+  getRegionalHeatmap(params: RegionParams): Promise<RegionData[]>;
+  getProjectProgress(params: ProjectParams): Promise<ProjectProgress>;
+  getRealTimeMetrics(): Promise<RealTimeMetrics>;
+}
+4.3.2 Mock 数据实现
+// services/mock/dashboard.mock.ts
+export class MockDashboardService implements IDashboardService {
+  async getSalesData(params: SalesParams): Promise<SalesData[]> {
+    // 生成模拟数据
+    return generateSalesData(params);
+  }
+  // ... 其他方法实现
+}
+4.3.3 真实 API 实现（预留）
+// services/real/dashboard.real.ts
+export class RealDashboardService implements IDashboardService {
+  constructor(private http: HttpClient) {}
+  
+  async getSalesData(params: SalesParams): Promise<SalesData[]> {
+    return this.http.get('/api/sales', { params });
+  }
+}
+4.3.4 服务工厂
+// services/factory.ts
+export function createDashboardService(): IDashboardService {
+  const useMock = import.meta.env.VITE_USE_MOCK === 'true';
+  
+  if (useMock) {
+    return new MockDashboardService();
+  } else {
+    const http = createHttpClient();
+    return new RealDashboardService(http);
+  }
+}
+4.4 状态管理设计
+4.4.1 Pinia Store 结构
+// stores/dashboard.ts
+import { defineStore } from 'pinia';
+
+export const useDashboardStore = defineStore('dashboard', {
+  state: () => ({
+    salesData: [] as SalesData[],
+    userDistribution: null as UserDistribution | null,
+    regionalHeatmap: [] as RegionData[],
+    loading: false,
+    error: null as string | null,
+  }),
+  
+  getters: {
+    totalSales(): number {
+      return this.salesData.reduce((sum, item) => sum + item.value, 0);
+    },
+    // ... 其他计算属性
+  },
+  
+  actions: {
+    async fetchSalesData(params: SalesParams) {
+      this.loading = true;
+      try {
+        const service = createDashboardService();
+        this.salesData = await service.getSalesData(params);
+        this.error = null;
+      } catch (err) {
+        this.error = '获取销售数据失败';
+        useLogger().error('fetchSalesData error', err);
+      } finally {
+        this.loading = false;
+      }
+    },
+    // ... 其他 action
+  },
+});
+4.5 样式与主题设计
+4.5.1 主题系统
+深色主题（默认）：科技蓝 + 暗色调背景
+浅色主题：白底 + 蓝色系
+CSS 变量定义主题色
+Element Plus 主题定制
+4.5.2 卡片样式
+圆角：8px
+阴影：两层阴影（底部深色 + 边缘浅色）
+边框：1px 渐变边框
+悬停效果：轻微上浮 + 阴影加深
+4.5.3 动画效果
+卡片入场：淡入 + 上滑动画
+数据更新：数字滚动动画
+图表渲染：渐进式动画
+状态切换：平滑过渡
+4.6 日志系统实现
+4.6.1 日志配置
+// utils/logger.ts
+import log4js from 'log4js-browser';
+
+const LOG_LEVEL = import.meta.env.VITE_LOG_LEVEL || 'info';
+
+log4js.configure({
+  appenders: {
+    console: { type: 'console' },
+    file: { 
+      type: 'file', 
+      filename: 'logs/aetherview.log',
+      maxLogSize: 10485760, // 10MB
+      backups: 3,
+    },
+  },
+  categories: {
+    default: { 
+      appenders: ['console', 'file'], 
+      level: LOG_LEVEL,
+    },
+  },
+});
+
+export const logger = log4js.getLogger('AetherView');
+4.6.2 Vue 日志插件
+// plugins/logger.ts
+import { App } from 'vue';
+import { logger } from '../utils/logger';
+
+export const LoggerPlugin = {
+  install(app: App) {
+    // 全局属性
+    app.config.globalProperties.$logger = logger;
+    
+    // 提供/注入
+    app.provide('logger', logger);
+    
+    // Vue 错误处理
+    app.config.errorHandler = (err, vm, info) => {
+      logger.error('Vue 错误', { err, vm, info });
+    };
+    
+    // 路由错误处理
+    if (app.config.globalProperties.$router) {
+      app.config.globalProperties.$router.onError((err) => {
+        logger.error('路由错误', err);
+      });
+    }
+  },
+};
+4.7 测试系统配置
+4.7.1 单元测试配置
+// vitest.config.ts
+import { defineConfig } from 'vitest/config';
+import vue from '@vitejs/plugin-vue';
+
+export default defineConfig({
+  plugins: [vue()],
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: ['./tests/setup.ts'],
+    coverage: {
+      reporter: ['text', 'json', 'html'],
+      exclude: [
+        'node_modules/',
+        'src/tests/',
+        '**/*.d.ts',
+      ],
+    },
+  },
+});
+4.7.2 测试示例
+// tests/unit/components/StatCard.spec.ts
+import { describe, it, expect } from 'vitest';
+import { mount } from '@vue/test-utils';
+import StatCard from '@/components/widgets/StatCard.vue';
+
+describe('StatCard.vue', () => {
+  it('渲染统计卡片', () => {
+    const wrapper = mount(StatCard, {
+      props: {
+        title: '总销售额',
+        value: 1234567,
+        growth: 12.5,
+        icon: 'trending-up',
+      },
+    });
+    
+    expect(wrapper.text()).toContain('总销售额');
+    expect(wrapper.text()).toContain('1,234,567');
+    expect(wrapper.text()).toContain('+12.5%');
+  });
+});
+4.7.3 集成测试
+图表渲染测试
+数据获取流程测试
+用户交互测试
+响应式布局测试
+五、项目配置与脚本
+5.1 环境变量配置
+# .env.development
+VITE_APP_TITLE=AetherView (开发环境)
+VITE_USE_MOCK=true
+VITE_API_BASE_URL=http://localhost:3000/api
+VITE_LOG_LEVEL=debug
+VITE_ENABLE_ANALYTICS=false
+5.2 Vite 配置
+// vite.config.ts
+import { defineConfig } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import AutoImport from 'unplugin-auto-import/vite';
+import Components from 'unplugin-vue-components/vite';
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
+
+export default defineConfig({
+  plugins: [
+    vue(),
+    AutoImport({
+      resolvers: [ElementPlusResolver()],
+    }),
+    Components({
+      resolvers: [ElementPlusResolver()],
+    }),
+  ],
+  server: {
+    port: 5173,
+    open: true, // 自动打开浏览器
+    host: true,
+  },
+  build: {
+    target: 'es2015',
+    outDir: 'dist',
+    assetsDir: 'assets',
+    sourcemap: true,
+  },
+});
+5.3 代码质量配置
+5.3.1 ESLint 配置
+// .eslintrc.js
+module.exports = {
+  root: true,
+  env: {
+    browser: true,
+    es2021: true,
+    node: true,
+  },
+  extends: [
+    'plugin:vue/vue3-essential',
+    'eslint:recommended',
+    '@vue/typescript/recommended',
+    '@vue/prettier',
+    '@vue/prettier/@typescript-eslint',
+  ],
+  parserOptions: {
+    ecmaVersion: 'latest',
+    sourceType: 'module',
+  },
+  rules: {
+    'vue/multi-word-component-names': 'off',
+    '@typescript-eslint/no-explicit-any': 'warn',
+    'no-console': process.env.NODE_ENV === 'production' ? 'warn' : 'off',
+    'no-debugger': process.env.NODE_ENV === 'production' ? 'warn' : 'off',
+  },
+};
+5.3.2 Prettier 配置
+{
+  "printWidth": 100,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": true,
+  "trailingComma": "es5",
+  "bracketSpacing": true,
+  "arrowParens": "always",
+  "endOfLine": "lf"
+}
+5.3.3 Git 钩子配置
+// package.json
+{
+  "scripts": {
+    "prepare": "husky install",
+    "lint": "eslint . --ext .vue,.js,.jsx,.ts,.tsx --fix",
+    "format": "prettier --write ."
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,vue}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{css,scss,less}": [
+      "stylelint --fix",
+      "prettier --write"
+    ]
+  }
+}
+5.4 脚本命令
+{
+  "scripts": {
+    "dev": "vite --open", // 自动打开浏览器
+    "dev:mock": "vite --mode development",
+    "dev:real": "vite --mode development --env-file .env.real",
+    "build": "vue-tsc --noEmit && vite build",
+    "build:preview": "vite build --mode preview",
+    "build:production": "vite build --mode production",
+    "preview": "vite preview --open",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest --coverage",
+    "lint": "eslint . --ext .vue,.js,.jsx,.ts,.tsx",
+    "format": "prettier --write .",
+    "type-check": "vue-tsc --noEmit",
+    "prepare": "husky install"
+  }
+}
+六、开发执行步骤
+6.1 第一步：项目初始化
+# 1. 进入项目目录
+cd F:\USTB\生产实习\AetherView
+
+# 2. 备份现有文件（如果需要保留）
+mkdir backup
+copy index.html backup\
+copy css\ style.css backup\
+copy js\ main.js backup\
+
+# 3. 创建 Vue 3 项目
+npm create vue@latest . -- --typescript --pinia --eslint --prettier --router
+
+# 4. 安装依赖
+npm install
+6.2 第二步：安装核心库
+# UI 组件库
+npm install element-plus @element-plus/icons-vue
+
+# 数据可视化
+npm install echarts vue-echarts
+
+# 开发工具
+npm install -D sass log4js-browser
+npm install -D @types/node @types/log4js
+
+# 测试工具
+npm install -D vitest @vue/test-utils @testing-library/vue jsdom
+
+# Git 钩子
+npm install -D husky lint-staged
+6.3 第三步：项目结构创建
+# 创建目录结构
+mkdir -p src/{assets/styles,components/{layout,charts,widgets,common},views,composables,stores,services/{api/types,mock,real,http},utils,router,types,plugins,tests/{unit,integration,fixtures}}
+6.4 第四步：配置文件创建
+创建以下文件并配置：
+vite.config.ts - 配置服务器自动打开
+tsconfig.json - TypeScript 配置
+.env.development - 环境变量
+.eslintrc.js - ESLint 规则
+.prettierrc - 格式化配置
+.husky/pre-commit - Git 钩子脚本
+6.5 第五步：核心功能开发
+按以下顺序开发：
+主题与样式系统 - 定义 CSS 变量和全局样式
+组件注册与插件系统 - 配置 Element Plus 和 ECharts
+基础组件 - 创建布局组件（Header、Card、Grid）
+图表封装 - 实现 BaseChart 和具体图表组件
+数据服务层 - 实现 Mock 数据和服务抽象
+状态管理 - 创建 Pinia store
+主页面 - 集成所有组件，实现 Dashboard.vue
+工具函数 - 实现格式化、验证、日志工具
+6.6 第六步：测试与质量
+编写单元测试（覆盖核心工具函数）
+编写组件测试（验证渲染和交互）
+配置测试覆盖率报告
+运行完整测试套件
+修复 lint 错误和警告
+6.7 第七步：运行与验证
+# 启动开发服务器（自动打开浏览器）
+npm run dev
+
+# 验证功能：
+# 1. 浏览器自动打开 http://localhost:5173
+# 2. 查看完整的数据大屏界面
+# 3. 验证所有图表正常渲染
+# 4. 验证响应式布局
+# 5. 验证数据更新功能
+# 6. 检查控制台无错误
+七、验收标准与技术指标
+7.1 功能验收
+  ✓ 页面自动在浏览器中打开
+  ✓ 显示完整的数据大屏界面
+  ✓ 6种不同类型的图表正常渲染
+  ✓ 数据实时更新（Mock 数据模拟）
+  ✓ 响应式布局（桌面/平板/移动端适配）
+  ✓ 暗色主题界面美观
+  ✓ 卡片悬停和动画效果
+  ✓ 时间显示动态更新
+7.2 技术指标
+  ✓ TypeScript 编译无错误
+  ✓ ESLint 检查通过（无严重错误）
+  ✓ 单元测试覆盖率 > 80%
+  ✓ 构建时间 < 30秒
+  ✓ 首屏加载时间 < 2秒
+  ✓ Lighthouse 性能评分 > 90
+  ✓ 代码体积优化（Gzip 压缩后 < 500KB）
+7.3 代码质量
+  ✓ 模块化程度高，单个组件 < 300行
+  ✓ 类型定义完整，any 使用率 < 5%
+  ✓ 组件复用率 > 40%
+  ✓ 注释覆盖率 > 30%（关键函数必有注释）
+  ✓ Git 提交信息规范
+八、后续扩展计划
+8.1 短期优化（1-2周）
+添加图表联动交互
+实现卡片拖拽和尺寸调整
+添加全屏模式切换
+实现数据导出功能（图片/Excel）
+增加更多图表类型（雷达图、散点图、桑基图）
+8.2 中期增强（1个月）
+接入真实 API 数据源
+添加用户认证和权限控制
+实现数据大屏模板系统
+添加离线数据缓存
+集成数据告警和通知系统
+8.3 长期发展（3个月+）
+后端服务开发（Node.js + Express）
+数据库设计（PostgreSQL/MongoDB）
+实时数据推送（WebSocket）
+多租户支持
+移动端应用（Vue Native 或 Flutter）
+九、注意事项与最佳实践
+9.1 开发注意事项
+类型安全优先：充分利用 TypeScript 类型系统
+组件单一职责：每个组件只做一件事
+状态管理适度：不要滥用全局状态
+性能优化：使用虚拟滚动、懒加载、防抖节流
+错误边界：正确处理所有可能的错误
+可访问性：支持键盘导航和屏幕阅读器
+国际化：预留多语言支持结构
+9.2 学习重点建议
+对于零基础学习者，建议重点关注：
+Vue 3 Composition API 的使用模式
+组件间通信的最佳实践
+Pinia 状态管理器的设计思想
+TypeScript 类型定义和泛型
+ECharts 配置项的深入理解
+前端工程化工具链的配置
+9.3 调试技巧
+使用 Vue Devtools 检查组件树和状态
+利用浏览器的 Performance 面板分析性能
+使用 Vite 的热更新进行快速迭代
+配置 Source Map 方便调试 TypeScript
+使用日志系统记录关键操作和数据流
+十、交付物清单
+项目完成后，应包含以下交付物：
+10.1 源代码
+完整的 Vue 3 项目源代码
+配置文件和脚本
+文档和注释
+10.2 构建产物
+可部署的静态文件 (dist/ 目录)
+源代码映射文件
+依赖分析报告
+10.3 文档
+项目 README（中英文）
+组件 API 文档
+开发环境配置指南
+部署发布手册
+10.4 测试报告
+单元测试报告
+代码覆盖率报告
+性能测试报告
+兼容性测试结果
+最后执行指令：
+请按照上述提示词，从 6.1 第一步：项目初始化 开始，逐步执行所有步骤，直到 6.7 第七步：运行与验证 完成，确保浏览器自动打开并显示完整的数据大屏界面。
+成功标志：浏览器访问 http://localhost:5173 时，看到一个现代化、美观的 AetherView 数据可视化大屏，所有图表正常显示，数据实时刷新，界面响应式适配。
