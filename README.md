@@ -4,8 +4,7 @@
 
 ## 项目预览
 
-> 项目截图可通过自动化截图命令生成，默认输出到 `docs/screenshots/dashboard-1920x1080.png`。
-> 当前截图目录尚未生成图片文件。
+![AetherView 以太视图数据大屏](docs/screenshots/dashboard-1920x1080.png)
 
 ## 项目简介
 
