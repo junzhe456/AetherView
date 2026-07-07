@@ -1,0 +1,88 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AetherView - 以太视图数据大屏</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="dashboard">
+        <header class="dashboard-header">
+            <h1><i class="fas fa-chart-line"></i> AetherView 以太视图</h1>
+            <p class="subtitle">实时数据可视化大屏 | 从零开始学习数据大屏开发</p>
+            <div class="time-display">
+                <span id="current-time">--:--:--</span>
+                <span id="current-date">----年--月--日</span>
+            </div>
+        </header>
+
+        <div class="dashboard-grid">
+            <div class="card card-wide">
+                <div class="card-header">
+                    <h2><i class="fas fa-chart-bar"></i> 销售额趋势</h2>
+                </div>
+                <div class="card-body">
+                    <div id="chart-sales" class="chart-container"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fas fa-users"></i> 用户分布</h2>
+                </div>
+                <div class="card-body">
+                    <div id="chart-users" class="chart-container"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fas fa-map-marked-alt"></i> 地区热度</h2>
+                </div>
+                <div class="card-body">
+                    <div id="chart-map" class="chart-container"></div>
+                </div>
+            </div>
+
+            <div class="card card-wide">
+                <div class="card-header">
+                    <h2><i class="fas fa-tasks"></i> 项目进度</h2>
+                </div>
+                <div class="card-body">
+                    <div id="chart-gantt" class="chart-container"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fas fa-database"></i> 数据概览</h2>
+                </div>
+                <div class="card-body stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-total">1,234</div>
+                        <div class="stat-label">总数据量</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-growth">+12.5%</div>
+                        <div class="stat-label">环比增长</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-active">89%</div>
+                        <div class="stat-label">活跃度</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="dashboard-footer">
+            <p>© 2026 AetherView 项目 | 开源协议：MIT | 学习项目，持续更新中</p>
+            <p class="hint">提示：这是一个示例数据大屏，所有数据均为模拟数据，用于学习目的。</p>
+        </footer>
+    </div>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
