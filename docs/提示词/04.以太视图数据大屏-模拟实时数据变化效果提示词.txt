@@ -1,0 +1,641 @@
+# AetherView / 以太视图数据大屏 — 模拟实时数据变化效果提示词
+
+> 适用场景：你已经完成了「以太视图数据大屏」(AetherView) 项目的前端代码，数据大屏当前使用纯前端 mock（MockDashboardService）提供静态数据。现在你希望把它升级为"数据会持续变化"的教学演示大屏，让学生看到一个真实业务系统里的数据是如何刷新的。
+
+> 核心要求：**不接入真实后端、不引入 WebSocket/SSE、不引入新依赖、保持纯前端。**
+
+> 视觉风格：保持当前「赛博霓虹科技风」（霓虹紫 / 霓虹青 / 霓虹绿 / 深紫黑底 / HUD 网格 / 流光连线 / 脉冲节点），不要改视觉。
+
+---
+
+## 一、项目信息
+
+- **项目英文名**：AetherView
+- **项目中文名**：以太视图数据大屏
+- **技术栈**：Vue 3 + TypeScript + ECharts + Pinia + Element Plus + Vite
+- **数据模式**：纯前端 mock（MockDashboardService）
+- **项目定位**：公开开源的教学型数据大屏项目，帮助学生和初学者从 0 到 1 学习如何制作一个完整的数据可视化大屏
+
+---
+
+## 二、当前项目实际文件结构（请直接使用这些路径，不要使用模板中的路径）
+
+```
+src/
+├── views/
+│   └── Dashboard.vue                          # 主大屏页面（含全部图表配置）
+├── stores/
+│   └── dashboard.ts                           # Pinia store（管理大屏所有数据状态）
+├── services/
+│   ├── factory.ts                             # service 工厂（mock / api 可切换）
+│   ├── api/
+│   │   ├── dashboard.ts                       # service 接口定义 IDashboardService
+│   │   └── types/
+│   │       └── index.ts                       # 参数类型（SalesParams、UserParams 等）
+│   ├── mock/
+│   │   └── dashboard.mock.ts                  # MockDashboardService 实现（静态数据）
+│   └── http/                                  # axios 封装（当前 mock 模式未启用）
+├── types/
+│   └── chart.d.ts                             # 数据类型定义（SalesData、UserDistributionItem、HubNode、RegionData、ProjectProgress 等）
+├── components/
+│   ├── charts/
+│   │   └── BaseChart.vue                      # ECharts 封装组件
+│   ├── common/
+│   │   ├── Loading.vue                        # 加载态
+│   │   ├── ErrorBoundary.vue                  # 错误态
+│   │   └── EmptyState.vue                     # 空状态
+│   └── widgets/
+│       └── StatCard.vue                       # 指标卡片组件
+├── plugins/
+│   └── echarts.ts                             # ECharts 注册（effectScatter + lines + gauge 已启用）
+├── utils/
+│   ├── constants.ts                           # 主题色 / 常量
+│   └── formatters.ts                          # 数值格式化工具
+├── composables/
+│   ├── useTheme.ts                            # 主题切换
+│   └── useResize.ts                           # 监听窗口大小变化
+└── __tests__/
+    └── App.spec.ts                            # Vitest 单元测试
+```
+
+---
+
+## 三、当前大屏数据模块一览（与模板里的模块不同，以此为准）
+
+页面 Dashboard.vue 当前展示 6 个数据模块：
+
+| # | 模块 | 数据来源（store） | 对应图表 | 变化频率 |
+|---|---|---|---|---|
+| 1 | 顶部指标卡（4 张） | totalSales / totalUsers / avgProgress / 活跃度 89 | StatCard × 4 | 高频（每 2 秒） |
+| 2 | 销售额趋势 | salesData（月份数据） | 折线图（salesChartOption） | 低频（每 10-15 秒小幅波动） |
+| 3 | 用户分布 | userDistribution | 饼图（userChartOption） | 低频（每 10-15 秒小幅波动） |
+| 4 | 以太数据中枢（核心） | hubNodes（12 个业务节点） | effectScatter + lines（hubChartOption） | 中频（每 3-5 秒小幅波动） |
+| 5 | 项目进度 | projectProgress | 仪表盘 / 进度条（gaugeChartOption） | 低频（每 15-30 秒） |
+| 6 | 系统实时指标（可选） | realTimeMetrics（cpu/memory/disk/network） | 雷达或监测面板（如果页面显示了） | 高频（每 2 秒） |
+
+---
+
+## 四、本次改造核心目标
+
+把当前 **完全静态** 的 mock 数据升级为 **模拟实时变化** 的数据，让：
+
+1. 顶部 4 张指标卡持续变化（不是每次全量刷新）
+2. 以太数据中枢的 12 个节点 value / status 有小幅波动
+3. 用户分布（饼图）低频小幅调整
+4. 页面刷新平滑，无明显闪烁或布局抖动
+5. TypeScript 类型全部正确
+6. npm run lint / test / build 全部通过
+
+**不要求实现的内容**（不要硬加模块让页面变得复杂）：
+
+- 不新增"实时动态与告警"滚动列表（页面当前没有这个组件）
+- 不新增"城市访问排名"榜单（当前只有 regionalHeatmap，没有排名组件）
+- 不新增"能力雷达"雷达图（页面当前没有这个组件）
+- 如果后续你想加这些模块，可以参考模板提示词的思路，但在本次改造中保持精简
+
+---
+
+## 五、推荐实现方式
+
+### 5.1 新增一个实时模拟器模块
+
+```
+src/services/mock/realtimeSimulator.ts
+```
+
+该模块负责：
+
+1. **持有当前大屏数据的可变状态** — 不要每次都生成全新数据，而是在"上一帧"基础上小幅改动
+2. **控制各模块的变化频率和波动范围** — 每个模块有自己的更新节奏
+3. **保证数据不会无限增长或变成不合理数值** — 所有值都有合理上下限
+4. **导出 `nextFrame()` 方法** — 返回一帧新的 DashboardData
+
+### 5.2 推荐导出的函数签名（与项目实际类型对应）
+
+```ts
+// src/services/mock/realtimeSimulator.ts
+
+import type {
+  SalesData,
+  UserDistributionItem,
+  HubNode,
+  RegionData,
+  ProjectProgress,
+} from '@/types/chart'
+import type { RealTimeMetrics } from '@/services/api/types'
+
+/** 一帧完整的大屏数据 */
+export interface DashboardFrame {
+  salesData: SalesData[]
+  userDistribution: UserDistributionItem[]
+  hubNodes: HubNode[]
+  regionalHeatmap: RegionData[]
+  projectProgress: ProjectProgress[]
+  realTimeMetrics: RealTimeMetrics
+  /** 框架生成时间戳 */
+  timestamp: number
+}
+
+/** 创建并返回一个实时模拟器实例 */
+export function createRealtimeSimulator(): {
+  next: () => DashboardFrame
+  getState: () => DashboardFrame
+}
+```
+
+> 说明：使用工厂函数（而不是模块级单例）的好处是便于测试，每次测试可以创建干净的实例。
+
+### 5.3 模拟器内部的函数拆分（教学友好）
+
+```ts
+// 下面这些函数不要暴露出去，只在模块内部使用
+// 命名要直观，便于课堂讲解
+
+function initSalesData(): SalesData[]
+function nextSalesData(prev: SalesData[]): SalesData[]
+
+function initUserDistribution(): UserDistributionItem[]
+function nextUserDistribution(prev: UserDistributionItem[]): UserDistributionItem[]
+
+function initHubNodes(): HubNode[]
+function nextHubNodes(prev: HubNode[]): HubNode[]
+
+function initRegionalHeatmap(): RegionData[]
+function nextRegionalHeatmap(prev: RegionData[]): RegionData[]
+
+function initProjectProgress(): ProjectProgress[]
+function nextProjectProgress(prev: ProjectProgress[]): ProjectProgress[]
+
+function initRealTimeMetrics(): RealTimeMetrics
+function nextRealTimeMetrics(prev: RealTimeMetrics): RealTimeMetrics
+```
+
+### 5.4 修改 MockDashboardService 以使用实时模拟器
+
+不要删除 `MockDashboardService`。改动方式：
+
+1. 在 MockDashboardService 内部持有一个 `realtimeSimulator` 实例
+2. `nextFrame()` 生成整帧数据
+3. 每个 `getXxx()` 方法调用时，**先推进一帧**，然后从当前帧里取出对应的数据段返回
+
+或者更简单（推荐）：
+
+- 在 store 层面做定时刷新：每 2 秒调用一次 `fetchAllData()`
+- MockDashboardService 的 `getXxx()` 方法每次调用时返回"当前模拟帧"的数据
+- 由 `realtimeSimulator.next()` 推进内部状态
+
+```
+Dashboard.vue (onMounted)
+  └─> dashboardStore.fetchAllData()  (页面进入时立即加载一次)
+  └─> dashboardStore.startRealtime() (每 2 秒刷新一次)
+        └─> 内部定时器: 每 2 秒再次调用 fetchAllData()
+              └─> service.getSalesData() / getCyberNodes() / ...
+                    └─> realtimeSimulator.next()  推进一帧
+                          └─> 返回当前帧的 DashboardFrame
+```
+
+---
+
+## 六、各数据模块的实时变化规则（本次要实现的）
+
+### 6.1 顶部指标卡 — summary（每 2 秒变化一次）
+
+当前 Dashboard.vue 里有 4 张指标卡：
+
+- **总销售额**（computed：`salesData.value.reduce((sum, item) => sum + item.online + item.offline, 0)`）
+- **总用户数**（computed：`userDistribution.value.reduce((sum, item) => sum + item.value, 0)`）
+- **项目平均进度**（computed：`projectProgress.value` 的平均值）
+- **活跃度**（硬编码 89）
+
+实时变化规则：
+
+| 指标 | 变化规则 | 约束 |
+|---|---|---|
+| 总销售额 | 通过 salesData 的变化自然推导，不需要单独维护 summary 字段 | 保持总体向上趋势 |
+| 总用户数 | 通过 userDistribution 的变化自然推导 | 保持总体向上趋势 |
+| 项目平均进度 | 通过 projectProgress 的变化自然推导 | 进度不能下降 |
+| 活跃度 | 改为从 realTimeMetrics 取一个值（或单独加一个 field），在 85-99 之间小幅波动 | 不能低于 80 |
+
+### 6.2 销售额趋势 — salesData（每 10-15 秒变化一次）
+
+当前数据：7 个月（1月-7月），每个月 { online, offline }
+
+实时变化规则：
+
+1. **只微调当前最后 1-2 个月的数据**（最新月份的 online/offline 每次 ±5% 波动）
+2. 前面的月份保持相对稳定（变化幅度 ±1-2%）
+3. 避免折线图剧烈跳变
+4. 数据始终为正数
+
+### 6.3 用户分布（饼图）— userDistribution（每 10-15 秒变化一次）
+
+当前数据：5 个来源（搜索引擎、直接访问、社交媒体、邮件营销、广告推广）
+
+实时变化规则：
+
+1. 每次小幅调整各来源 value（±2-3% 范围）
+2. **总和保持为一个自然增长的整数**（饼图会自动计算占比，不必严格总和=100）
+3. 保持各来源的相对大小顺序大体不变（搜索引擎 > 直接访问 > 社交媒体 > 邮件营销 > 广告推广）
+4. 所有 value 始终 > 0
+
+### 6.4 以太数据中枢 — hubNodes（每 3-5 秒变化一次）
+
+当前 12 个节点：核心 API / Redis 缓存 / 数据库 / 消息队列 / 日志采集 / ML 推理 / CDN 节点 / 防火墙 / 认证中心 / Web 前端 / 可观测性 / 异常检测
+
+实时变化规则：
+
+1. **value**：每次变化 ±2 到 ±5（不要每次大幅波动）
+2. **value 范围**：保持在 40-100 之间
+3. **status 推导**：
+   - value >= 75 → `good`
+   - 55 <= value < 75 → `warning`（少数节点）
+   - value < 55 → `danger`（极少数节点，例如保持 1 个节点在 danger 状态作为"稳定告警"展示）
+4. **coord** 不变（节点位置固定，避免图形乱跳）
+5. **description**：可以根据 status 变化轻微调整文案（例如 warning 时加"持续关注"，good 时加"运行正常"）
+6. **name 和 id** 不变
+
+### 6.5 地区热度 — regionalHeatmap（每 8-10 秒变化一次）
+
+当前数据：5 个地区（北京、上海、广东、浙江、江苏）
+
+实时变化规则：
+
+1. 每个地区 value 每次小幅递增（+5 到 +30）
+2. 排序可以偶尔变化，但不要每次大洗牌（保持大体稳定）
+3. 所有 value 始终为正数
+
+### 6.6 项目进度 — projectProgress（每 15-30 秒变化一次）
+
+当前数据：6 个阶段（需求分析→UI设计→前端开发→后端开发→测试→上线）
+
+实时变化规则：
+
+1. **进度只能上升不能下降**（教学场景下模拟项目推进）
+2. 每次只有 1 个阶段的 progress 小幅增加（+1 到 +3）
+3. completed 状态的阶段（进度 100）保持不变
+4. 当某个阶段 progress 达到 100 时，自动把 status 从 `in_progress` → `completed`
+5. 下一个 `pending` / `not_started` 阶段自动变为 `in_progress`
+6. 所有阶段都完成后，**重置进度循环**（或者保持全 completed 静止）
+
+### 6.7 系统实时指标 — realTimeMetrics（每 2 秒变化一次）
+
+当前字段：cpu / memory / disk / network / timestamp
+
+实时变化规则：
+
+1. **cpu**：在 40-75 之间小幅波动，偶尔可到 80-85 模拟突发负载
+2. **memory**：在 55-80 之间缓慢变化（不要剧烈跳变）
+3. **disk**：在 30-50 之间小幅波动，整体缓慢上升趋势
+4. **network**：在 40-85 之间波动
+5. 所有值都在 0-100 范围内
+
+---
+
+## 七、刷新机制设计
+
+### 7.1 在 store 中增加 startRealtime / stopRealtime
+
+```ts
+// src/stores/dashboard.ts（改造点）
+
+// 在现有 store 中增加：
+const realtimeTimer = ref<number | null>(null)
+const refreshInterval = 2000 // 每 2 秒刷新一次
+
+function startRealtime(intervalMs = refreshInterval) {
+  stopRealtime() // 先清理旧的，避免重复启动
+  realtimeTimer.value = window.setInterval(() => {
+    fetchAllData()
+  }, intervalMs)
+}
+
+function stopRealtime() {
+  if (realtimeTimer.value !== null) {
+    clearInterval(realtimeTimer.value)
+    realtimeTimer.value = null
+  }
+}
+
+// return 中新增：
+return {
+  // ... 原有字段
+  startRealtime,
+  stopRealtime,
+}
+```
+
+### 7.2 在 Dashboard.vue 中启动 / 停止
+
+```vue
+<!-- src/views/Dashboard.vue（改造点） -->
+
+<script setup lang="ts">
+import { onMounted, onBeforeUnmount } from 'vue'
+import { useDashboardStore } from '@/stores/dashboard'
+
+const store = useDashboardStore()
+
+onMounted(async () => {
+  await store.fetchAllData()  // 立即加载一次
+  store.startRealtime()       // 启动定时刷新
+})
+
+onBeforeUnmount(() => {
+  store.stopRealtime()        // 离开页面时必须清理定时器，避免内存泄漏
+})
+</script>
+```
+
+---
+
+## 八、realTimeSimulator 核心设计思路（供写代码时参考）
+
+### 8.1 状态持有
+
+```ts
+// 内部私有状态
+let state: DashboardFrame = createInitialFrame()
+
+// 帧计数器，用于控制低频模块
+let frameCount = 0
+```
+
+### 8.2 推进一帧的逻辑
+
+```ts
+function next(): DashboardFrame {
+  frameCount++
+
+  // 高频（每帧更新）：realTimeMetrics
+  state.realTimeMetrics = nextRealTimeMetrics(state.realTimeMetrics)
+
+  // 高频（每帧更新）：hubNodes 的小幅波动
+  if (frameCount % 2 === 0) {  // 每 2 帧 ≈ 4 秒更新一次 hubNodes
+    state.hubNodes = nextHubNodes(state.hubNodes)
+  }
+
+  // 低频（每 5-8 帧更新一次）：salesData / userDistribution
+  if (frameCount % 6 === 0) {  // 每 6 帧 ≈ 12 秒
+    state.salesData = nextSalesData(state.salesData)
+    state.userDistribution = nextUserDistribution(state.userDistribution)
+  }
+
+  // 更低频（每 15-20 帧更新一次）：regionalHeatmap
+  if (frameCount % 10 === 0) {  // 每 10 帧 ≈ 20 秒
+    state.regionalHeatmap = nextRegionalHeatmap(state.regionalHeatmap)
+  }
+
+  // 最 低频（每 30 帧更新一次）：projectProgress
+  if (frameCount % 30 === 0) {  // 每 30 帧 ≈ 60 秒
+    state.projectProgress = nextProjectProgress(state.projectProgress)
+  }
+
+  state.timestamp = Date.now()
+  return { ...state }  // 返回新对象，便于 Vue 响应式追踪
+}
+```
+
+> **教学提示**：为什么用帧计数器？这样可以在"一个 2 秒时钟"的基础上，实现不同频率的模块更新，不需要为每个模块开独立定时器。
+
+### 8.3 MockDashboardService 的改造
+
+```ts
+// src/services/mock/dashboard.mock.ts（改造点）
+
+import { createRealtimeSimulator } from './realtimeSimulator'
+
+export class MockDashboardService implements IDashboardService {
+  private simulator = createRealtimeSimulator()
+
+  async getSalesData(_params: SalesParams): Promise<SalesData[]> {
+    await this.delay(50)  // 略微减少 delay，让刷新感觉更灵敏
+    const frame = this.simulator.next()
+    return frame.salesData
+  }
+
+  async getUserDistribution(_params: UserParams): Promise<UserDistributionItem[]> {
+    await this.delay(50)
+    const frame = this.simulator.getState()  // 用 getState 而不是 next，避免重复推进
+    return frame.userDistribution
+  }
+
+  // ... 其他 getXxx 方法同理
+}
+```
+
+> **关键点**：`getSalesData` 调用 `next()` 推进一帧，其他方法用 `getState()` 获取当前帧。这样 6 个 `getXxx()` 调用后，**帧只推进了一次**，6 个数据都是来自同一帧的一致数据。
+
+---
+
+## 九、工具函数（可以放在 utils 或 simulator 内部）
+
+```ts
+// 夹紧函数，把数值限制在 [min, max] 之间
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v))
+}
+
+// 在 [min, max] 之间生成随机整数
+function randInt(min: number, max: number): number {
+  return Math.floor(min + Math.random() * (max - min + 1))
+}
+
+// 在 [min, max] 之间生成随机浮点数
+function randFloat(min: number, max: number): number {
+  return min + Math.random() * (max - min)
+}
+
+// 在上一帧值附近做小幅波动（百分比波动）
+function jitterPercent(prev: number, percent: number, min = 0, max = Infinity): number {
+  const delta = prev * (Math.random() * percent * 2 - percent)
+  return clamp(Math.round(prev + delta), min, max)
+}
+
+// 在上一帧值附近做小幅波动（绝对值增量）
+function jitterAbs(prev: number, deltaRange: number, min = 0, max = Infinity): number {
+  const delta = Math.random() * deltaRange * 2 - deltaRange
+  return clamp(Math.round(prev + delta), min, max)
+}
+```
+
+---
+
+## 十、需要修改的文件清单
+
+| 文件 | 改动类型 | 说明 |
+|---|---|---|
+| `src/services/mock/realtimeSimulator.ts` | **新文件** | 实时模拟器核心模块 |
+| `src/services/mock/dashboard.mock.ts` | 修改 | 接入实时模拟器，用 next() / getState() 返回数据 |
+| `src/stores/dashboard.ts` | 修改 | 新增 startRealtime / stopRealtime 定时器控制 |
+| `src/views/Dashboard.vue` | 修改 | onMounted 启动刷新，onBeforeUnmount 清理 |
+| `src/types/chart.d.ts` | 视情况新增 | 如果需要 DashboardFrame 类型，可以补充 |
+| `src/__tests__/App.spec.ts` | 新增测试 | 添加对 realtimeSimulator 的测试 |
+
+---
+
+## 十一、测试要求（补充到现有测试文件）
+
+在 `src/__tests__/App.spec.ts` 基础上，新增一个测试文件或补充测试：
+
+```ts
+// src/__tests__/realtimeSimulator.spec.ts
+
+import { describe, it, expect, beforeEach } from 'vitest'
+import { createRealtimeSimulator } from '@/services/mock/realtimeSimulator'
+
+describe('RealtimeSimulator', () => {
+  it('should return a valid initial frame', () => {
+    const sim = createRealtimeSimulator()
+    const frame = sim.getState()
+    expect(frame.salesData.length).toBeGreaterThan(0)
+    expect(frame.hubNodes.length).toBeGreaterThan(0)
+    expect(frame.timestamp).toBeGreaterThan(0)
+  })
+
+  it('should have different timestamp after next()', () => {
+    const sim = createRealtimeSimulator()
+    const f1 = sim.next()
+    const f2 = sim.next()
+    expect(f2.timestamp).toBeGreaterThanOrEqual(f1.timestamp)
+  })
+
+  it('hubNodes values should stay in reasonable range', () => {
+    const sim = createRealtimeSimulator()
+    for (let i = 0; i < 100; i++) {
+      const frame = sim.next()
+      for (const node of frame.hubNodes) {
+        expect(node.value).toBeGreaterThanOrEqual(40)
+        expect(node.value).toBeLessThanOrEqual(100)
+      }
+    }
+  })
+
+  it('realTimeMetrics values should stay in 0-100 range', () => {
+    const sim = createRealtimeSimulator()
+    for (let i = 0; i < 100; i++) {
+      const frame = sim.next()
+      const m = frame.realTimeMetrics
+      expect(m.cpu).toBeGreaterThanOrEqual(0).toBeLessThanOrEqual(100)
+      expect(m.memory).toBeGreaterThanOrEqual(0).toBeLessThanOrEqual(100)
+    }
+  })
+
+  it('userDistribution values should stay positive', () => {
+    const sim = createRealtimeSimulator()
+    for (let i = 0; i < 50; i++) {
+      const frame = sim.next()
+      for (const item of frame.userDistribution) {
+        expect(item.value).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('projectProgress should never decrease', () => {
+    const sim = createRealtimeSimulator()
+    let prevSum = -Infinity
+    for (let i = 0; i < 30; i++) {
+      const frame = sim.next()
+      const sum = frame.projectProgress.reduce((s, p) => s + p.progress, 0)
+      expect(sum).toBeGreaterThanOrEqual(prevSum)
+      prevSum = sum
+    }
+  })
+})
+```
+
+---
+
+## 十二、代码质量与验证
+
+完成改造后必须运行以下命令，按顺序验证：
+
+```bash
+# 1. Lint 检查
+npm run lint
+
+# 2. 单元测试
+npm run test
+
+# 3. 生产构建
+npm run build
+```
+
+**如果 lint 报错**：通常是类型推断问题或未使用变量。不要用 `// eslint-disable` 绕过，除非确实是 lint 的误判。
+
+**如果 test 报错**：重点关注 realtimeSimulator 的测试是否通过，以及现有 App.spec.ts 的测试是否仍然通过。
+
+**如果 build 报错**：通常是 TypeScript 类型错误。检查 simulator 中导出的类型是否与 chart.d.ts / services/api/types 一致。
+
+---
+
+## 十三、浏览器验证
+
+在 10001 端口启动开发服务并打开浏览器检查：
+
+```bash
+npm run dev -- --host 127.0.0.1 --port 10001
+```
+
+**浏览器检查清单**：
+
+- [ ] 页面不是空白
+- [ ] 页面标题显示 "AetherView 以太视图数据中枢"（或你的当前标题）
+- [ ] 4 张指标卡可见，数字会随时间变化（但变化幅度要克制）
+- [ ] 销售额趋势折线图正常渲染，数据变化时图表平滑更新
+- [ ] 用户分布饼图正常渲染
+- [ ] **以太数据中枢**的节点会小幅波动（value 变化导致颜色/状态变化）
+- [ ] 项目进度仪表盘正常显示
+- [ ] 页面没有明显的闪烁或布局抖动
+- [ ] 页面没有出现滚动条（大屏设计原则是全屏展示）
+- [ ] 浏览器控制台没有红色 Error（少量 Warning 可接受）
+- [ ] 连续观察 30 秒以上，数据持续变化但不陷入疯狂跳变
+
+---
+
+## 十四、验收标准（最终交付时请逐项自查）
+
+| # | 验收项 | 状态 |
+|---|---|---|
+| 1 | 顶部指标卡会持续小幅变化 | ⬜ |
+| 2 | 销售额趋势数据随时间更新（低频） | ⬜ |
+| 3 | 用户分布饼图随时间小幅变化（低频） | ⬜ |
+| 4 | **以太数据中枢**节点 value / status 会变化（中频） | ⬜ |
+| 5 | 项目进度不会下降，只会缓慢推进（低频） | ⬜ |
+| 6 | 系统实时指标（cpu / memory / disk / network）会波动 | ⬜ |
+| 7 | 所有数据变化都在合理范围内，不会出现 NaN 或负数 | ⬜ |
+| 8 | 页面无明显闪烁、重叠、滚动条 | ⬜ |
+| 9 | TypeScript 类型无错误 | ⬜ |
+| 10 | `npm run lint` 通过 | ⬜ |
+| 11 | `npm run test` 通过 | ⬜ |
+| 12 | `npm run build` 通过 | ⬜ |
+| 13 | 浏览器打开后 30 秒内数据持续变化 | ⬜ |
+| 14 | mock / api 可切换结构保持完整（通过 factory.ts 切换） | ⬜ |
+
+---
+
+## 十五、交付时请说明
+
+完成改造后，在最终回复中逐项说明：
+
+1. **修改了哪些文件**（列出文件名和改动摘要）
+2. **实时模拟器的设计思路**（用 3-5 句话总结）
+3. **哪些数据模块实现了实时变化**（列清单）
+4. **各模块的大致刷新频率**（秒级描述）
+5. **是否继续保持 mock / api 可切换结构**（是的，通过 factory.ts）
+6. **已运行的验证命令和结果**（lint / test / build 通过情况）
+7. **本地开发服务地址**（http://127.0.0.1:10001）
+8. **浏览器检查结果**（逐项说明）
+9. **是否存在未完成事项**（如有，说明原因和后续计划）
+
+---
+
+## 十六、注意事项
+
+1. **不要把"如意"字样引入项目** — 项目是 AetherView（以太视图），所有文案用"以太"、"以太视图"、"以太数据中枢"等。
+2. **不要硬加页面组件** — 保持当前页面结构，不要为了"模仿模板"而强制加 components。
+3. **不要删除现有的 static mock 数据函数** — `MockDashboardService` 内部改用 simulator，但对外 API 不变，这样后续如果切到真实 API，只需新增一个 `HttpDashboardService` 实现同样的接口即可。
+4. **不要使用 MSW（Mock Service Worker）** — 项目当前没有安装 MSW，不要为了这个改造引入新依赖。直接在 `MockDashboardService` 内部调用 `realtimeSimulator`。
+5. **保持赛博霓虹科技风** — 视觉样式不需要改动，只改数据。
+6. **注释克制** — 关键逻辑写少量英文注释，便于讲解；不要写满屏中文注释造成噪音。
+
+---

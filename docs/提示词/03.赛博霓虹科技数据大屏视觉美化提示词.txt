@@ -1,0 +1,1176 @@
+# AetherView — 赛博霓虹科技风整体视觉美化提示词（Cyber Neon Tech）
+
+> 适用场景：当前 [src/views/Dashboard.vue](file:///F:/USTB/生产实习/AetherView/src/views/Dashboard.vue) 的中心图表仍是
+> **中国地图（type: 'map' / map: 'china'）**，配色还是 Element Plus 默认蓝绿。
+> 本提示词用于：
+>
+> 1. **移除所有地图依赖/数据/代码**（`registerMap`、`MapChart`、`GeoComponent`、阿里 datav GeoJSON）。
+> 2. **把中心地图替换为一张赛博数据中枢图** — 霓虹紫/青/绿为主色，搭配 HUD 网格背景、流光连线、脉冲节点。
+> 3. **统一整张大屏为赛博科技风** — 背景、面板、卡片、ECharts 图表、文字全部同步换色与换风格。
+> 4. **不引入任何外部字体/图片/UI 库**，全部用 CSS + ECharts 自身能力完成。
+> 5. 不复制「以太数据中枢」里的国风元素（玉青/鎏金/山峦/云纹/卷轴角标等都不要）。
+
+目标视觉关键词：`purple neon`、`cyan glow`、`neon green`、`HUD panels`、`scan line`、`grid background`、`pulse nodes`、`flow lines`、`matte black`、`cyberpunk dashboard`。
+
+---
+
+## 0. 执行顺序建议（便于你分步验证）
+
+> 每一步结束都可 `npm run dev` 看一下效果，不需要一次改完。
+
+1. `src/plugins/echarts.ts` — 移除地图相关 import 与地图注册逻辑。
+2. `src/assets/styles/variables.scss` — 替换为赛博色板。
+3. `src/assets/styles/index.scss` — 赛博全局背景、中文字体、无滚动条。
+4. `src/assets/styles/mixins.scss` — 增加赛博霓虹发光、HUD 边框、脉冲等 mixin。
+5. `src/utils/constants.ts` — 增加 `CYBER_PALETTE` / `CYBER_TOOLTIP` 常量供图表复用。
+6. `src/types/chart.d.ts` — 增加 `HubNode` / `TopologyNode` / `CyberStatus`（如已有旧 MapNode/RegionNode 删除或改名）。
+7. `src/services/api/dashboard.ts` + `src/services/mock/dashboard.mock.ts` — 把 `regionalHeatmap` 替换为 `cyberNodes`（返回抽象坐标业务节点，**不再出现任何省名/市名/经纬度**）。
+8. `src/stores/dashboard.ts` — 把 `regionalHeatmap` 换成 `hubNodes`，保持 `fetchAllData` 的 Promise.all 结构。
+9. `src/components/widgets/StatCard.vue` — 赛博发光数字、霓虹边。
+10. `src/views/Dashboard.vue` — **主改造点**：删除 `mapChartOption`，新增 `hubChartOption`（赛博数据中枢图）；把 `salesChartOption`、`userChartOption`、`gaugeChartOption`、`progressChartOption` 颜色换成赛博色；升级 `.dashboard-header`、`.dashboard-card`、`.stat-cards-row` 视觉。
+11. `src/__tests__/App.spec.ts` — 根据新的路由/主题结构做最小同步（如有）。
+12. 运行 `npm run lint` → `npm run test:unit` → `npm run build` → `npm run dev` 手动浏览检查。
+
+---
+
+## 1. 项目真实文件映射（核对这张表，不要改到别的文件）
+
+| 提示词目标文件 | 在本项目的路径 | 说明 |
+| --- | --- | --- |
+| ECharts 插件 | [src/plugins/echarts.ts](file:///F:/USTB/生产实习/AetherView/src/plugins/echarts.ts) | 删掉 MapChart/GeoComponent/registerMap |
+| 全局颜色变量 | [src/assets/styles/variables.scss](file:///F:/USTB/生产实习/AetherView/src/assets/styles/variables.scss) | 替换为赛博色板 |
+| 全局基础样式 | [src/assets/styles/index.scss](file:///F:/USTB/生产实习/AetherView/src/assets/styles/index.scss) | 赛博背景 + 字体 + overflow |
+| 全局样式 mixin | [src/assets/styles/mixins.scss](file:///F:/USTB/生产实习/AetherView/src/assets/styles/mixins.scss) | 新增霓虹发光/HUD边框/脉冲 |
+| 常量 | [src/utils/constants.ts](file:///F:/USTB/生产实习/AetherView/src/utils/constants.ts) | 新增赛博色板 + tooltip |
+| 类型 | [src/types/chart.d.ts](file:///F:/USTB/生产实习/AetherView/src/types/chart.d.ts) | 新增 HubNode/TopologyNode |
+| Dashboard 服务接口 | [src/services/api/dashboard.ts](file:///F:/USTB/生产实习/AetherView/src/services/api/dashboard.ts) | 改方法名与返回类型 |
+| Dashboard mock | [src/services/mock/dashboard.mock.ts](file:///F:/USTB/生产实习/AetherView/src/services/mock/dashboard.mock.ts) | 换数据形状与节点含义 |
+| Dashboard store | [src/stores/dashboard.ts](file:///F:/USTB/生产实习/AetherView/src/stores/dashboard.ts) | 字段重命名（regionalHeatmap → hubNodes） |
+| 指标卡组件 | [src/components/widgets/StatCard.vue](file:///F:/USTB/生产实习/AetherView/src/components/widgets/StatCard.vue) | 升级视觉 |
+| 主视图（最大改造） | [src/views/Dashboard.vue](file:///F:/USTB/生产实习/AetherView/src/views/Dashboard.vue) | 中心图 + 色板 + 头部 + 面板 |
+| 测试 | [src/__tests__/App.spec.ts](file:///F:/USTB/生产实习/AetherView/src/__tests__/App.spec.ts) | 如修改了路由/组件，最小同步 |
+
+> 本项目**不存在**独立的 `BasePanel.vue` / `ScreenHeader.vue` / `MapOverviewChart.vue`，请在 Dashboard.vue 内做全部面板样式修改（或最多把面板封装成 `src/components/common/CyberPanel.vue`，不强制）。
+
+---
+
+## 2. `src/plugins/echarts.ts` 改造
+
+把整个文件内容替换为下面的等价代码。核心改变：**不再有 `MapChart`、`GeoComponent`、`registerMap`、`loadChinaMap`、`geo.datav.aliyun.com`**。
+
+```ts
+import type { App } from 'vue'
+import ECharts from 'vue-echarts'
+import { use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
+import {
+  LineChart,
+  BarChart,
+  PieChart,
+  ScatterChart,
+  GaugeChart,
+  RadarChart,
+  SankeyChart,
+  EffectScatterChart,
+  LinesChart,
+} from 'echarts/charts'
+import {
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent,
+  DatasetComponent,
+  TransformComponent,
+  ToolboxComponent,
+  VisualMapComponent,
+  AriaComponent,
+} from 'echarts/components'
+
+/** 按需注册 — 本项目现在只使用 cartesian2d/饼图/仪表盘/条形图，不再使用地图 */
+use([
+  CanvasRenderer,
+  LineChart,
+  BarChart,
+  PieChart,
+  ScatterChart,
+  EffectScatterChart,
+  LinesChart,
+  GaugeChart,
+  RadarChart,
+  SankeyChart,
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent,
+  DatasetComponent,
+  TransformComponent,
+  ToolboxComponent,
+  VisualMapComponent,
+  AriaComponent,
+])
+
+export const EChartsPlugin = {
+  install(app: App) {
+    app.component('v-chart', ECharts)
+  },
+}
+```
+
+> 注意：`LinesChart` 与 `EffectScatterChart` 是这次「赛博数据中枢图」需要用到的，必须保留；如果 lint 或 build 对它们有 unused 警告，说明被某步骤误删，需要重新加上。
+
+---
+
+## 3. 颜色变量（赛博霓虹）
+
+把 `src/assets/styles/variables.scss` 的内容整体替换为：
+
+```scss
+:root {
+  /* 背景：纯黑 / 深紫蓝 / 午夜紫 */
+  --bg-sky-900:   #050510;    /* 纯黑底 */
+  --bg-primary:   #0a0a1f;    /* 主背景 — 深夜紫黑 */
+  --bg-secondary: #12122e;    /* 次级背景 — 面板底色 */
+  --bg-tertiary:  #1a1a3a;    /* 悬浮/卡片内 */
+
+  /* 赛博霓虹三色：紫 / 青 / 绿 */
+  --neon-purple:   #a78bfa;
+  --neon-purple-2: #7c3aed;
+  --neon-cyan:     #22d3ee;
+  --neon-cyan-2:   #06b6d4;
+  --neon-green:    #34d399;
+  --neon-pink:     #f472b6;   /* 点缀用，只小面积 */
+
+  /* 主题语义色（基于赛博主色） */
+  --primary-color:  #a78bfa;
+  --primary-light:  #c4b5fd;
+  --primary-dark:   #7c3aed;
+
+  --success-color:  #34d399;
+  --warning-color:  #f59e0b;
+  --error-color:    #ef4444;
+  --info-color:     #22d3ee;
+
+  /* 文字：冷白 + 霓虹蓝灰 */
+  --text-primary:    #e5e7f4;
+  --text-secondary:  #94a3b8;
+  --text-tertiary:   #64748b;
+
+  /* 边框：霓虹半透明 */
+  --border-color:    rgba(167,139,250,0.28);   /* 紫霓虹边 */
+  --border-light:    rgba(148,163,184,0.25);
+
+  /* 发光阴影（本项目的关键「赛博感」来源） */
+  --glow-purple:   0 0 12px rgba(167,139,250,0.42), 0 0 4px rgba(167,139,250,0.8);
+  --glow-cyan:     0 0 12px rgba(34,211,238,0.42),  0 0 4px rgba(34,211,238,0.85);
+  --glow-green:    0 0 12px rgba(52,211,153,0.42), 0 0 4px rgba(52,211,153,0.85);
+
+  /* 阴影 — 黑底薄阴影，不使用白底厚重阴影 */
+  --shadow-light:  0 2px 8px rgba(0,0,0,0.4);
+  --shadow-medium: 0 4px 16px rgba(0,0,0,0.5);
+  --shadow-heavy:  0 8px 32px rgba(0,0,0,0.6);
+
+  /* 圆角 — 轻微圆角即可，赛博风不追求大圆角 */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  /* 间距 */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-xxl: 48px;
+
+  /* 过渡动画 — 保持快速锐利 */
+  --transition-fast: 0.12s ease;
+  --transition-medium: 0.24s ease;
+  --transition-slow: 0.4s ease;
+}
+
+/* 浅色模式（用户后续想切换时的占位，当前默认深色） */
+[data-theme='light'] {
+  --bg-primary:   #0f172a;
+  --bg-secondary: #111c33;
+  --bg-tertiary:  #162244;
+  --text-primary: #e2e8f0;
+}
+```
+
+> 设计原则：主色是**紫 `#a78bfa`**；强调色是**青 `#22d3ee`** 和**绿 `#34d399`**；**粉 `#f472b6`** 只作为小点缀（比如告警/热数据），**不要**在图表里与紫青绿同样重要。
+
+---
+
+## 4. `src/assets/styles/index.scss` — 赛博全局背景与基础样式
+
+```scss
+@use './variables.scss';
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #app {
+  height: 100%;
+  width: 100%;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  font-family: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei',
+    'HarmonyOS Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  overflow: hidden;   /* 大屏：永远无滚动条 */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#app {
+  min-height: 100vh;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  /* 多层赛博背景：径向辉光 + 扫描线 + 网格 */
+  background:
+    radial-gradient(1200px 700px at 12% -10%, rgba(167,139,250,0.14), transparent 60%),
+    radial-gradient(1000px 600px at 88% 110%, rgba(34,211,238,0.12), transparent 60%),
+    linear-gradient(180deg, var(--bg-sky-900) 0%, var(--bg-primary) 100%);
+  position: relative;
+}
+
+/* 细网格（科技感） */
+#app::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(124,58,237,0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34,211,238,0.05) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px;
+  mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.9), rgba(0,0,0,0.25) 70%, transparent 95%);
+  -webkit-mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.9), rgba(0,0,0,0.25) 70%, transparent 95%);
+}
+
+/* 扫描线（非常弱） */
+#app::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255,255,255,0.015) 0 1px,
+    transparent 1px 3px
+  );
+  mix-blend-mode: overlay;
+}
+
+/* 滚动条（如果将来某个内部容器需要） */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--neon-purple-2), var(--neon-cyan-2));
+  border-radius: var(--radius-md);
+}
+
+/* 工具类 */
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.text-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+```
+
+---
+
+## 5. `src/assets/styles/mixins.scss` — 赛博霓虹 mixin（供 Dashboard 的 scoped 样式引用）
+
+保留原有的响应式 mixin、卡片入场动画，**新增**：
+
+```scss
+// HUD 风格霓虹边框：左上/右下的角标 + 细紫青色描边
+@mixin cyber-border($color: var(--neon-purple)) {
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  position: relative;
+  overflow: hidden;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+  }
+  &::before {
+    top: -1px;
+    left: -1px;
+    border-top: 2px solid $color;
+    border-left: 2px solid $color;
+  }
+  &::after {
+    bottom: -1px;
+    right: -1px;
+    border-bottom: 2px solid rgba(34, 211, 238, 0.9);
+    border-right: 2px solid rgba(34, 211, 238, 0.9);
+  }
+}
+
+// 卡片悬停时的霓虹上浮
+@mixin cyber-hover {
+  transition: transform var(--transition-medium), box-shadow var(--transition-medium),
+    border-color var(--transition-medium);
+  &:hover {
+    border-color: rgba(167, 139, 250, 0.6) !important;
+    box-shadow: var(--glow-purple), 0 8px 32px rgba(0, 0, 0, 0.55);
+    transform: translateY(-2px);
+  }
+}
+
+// 霓虹文字（用于数字/强调标题）
+@mixin neon-text($color: var(--neon-purple)) {
+  color: $color;
+  text-shadow: 0 0 6px rgba($color, 0.45), 0 0 18px rgba($color, 0.15);
+}
+
+// 脉冲小圆点（在线/实时状态）
+@keyframes cyber-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(167,139,250,0.7); }
+  70%  { box-shadow: 0 0 0 10px rgba(167,139,250,0); }
+  100% { box-shadow: 0 0 0 0 rgba(167,139,250,0); }
+}
+@mixin cyber-pulse($color: var(--neon-purple)) {
+  animation: cyber-pulse 1.6s ease-out infinite;
+  background: $color;
+}
+
+// 保留原卡片入场动画（已有的 card-fade-in-up）
+@mixin card-enter-animation($delay: 0s) {
+  opacity: 0;
+  transform: translateY(20px);
+  animation: cardFadeInUp 0.6s ease forwards;
+  animation-delay: $delay;
+}
+@keyframes cardFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+// 响应式断点保留
+@mixin mobile {
+  @media (max-width: 768px) {
+    @content;
+  }
+}
+@mixin tablet {
+  @media (max-width: 1200px) {
+    @content;
+  }
+}
+```
+
+---
+
+## 6. `src/utils/constants.ts` — 赛博 ECharts 色板
+
+在文件末尾追加（保留你之前的 `CHART_COLOR_PALETTE` 也行，或直接替换为下面的赛博版本。Dashboard 里引用它）：
+
+```ts
+/** 赛博霓虹 — ECharts 统一主题色板（与 variables.scss 保持同源） */
+export const CYBER_PALETTE = {
+  neonPurple:   '#a78bfa',
+  neonPurple2:  '#7c3aed',
+  neonCyan:     '#22d3ee',
+  neonCyan2:    '#06b6d4',
+  neonGreen:    '#34d399',
+  neonPink:     '#f472b6',   /* 仅作小面积点缀 */
+  warnOrange:   '#f59e0b',
+  dangerRed:    '#ef4444',
+  textMain:     '#e5e7f4',
+  textMuted:    '#94a3b8',
+  border:       'rgba(167,139,250,0.28)',
+  bgPanel:      'rgba(10,10,31,0.92)',
+} as const
+
+/** 统一的 ECharts tooltip 样式（所有图表都用它，避免重复写） */
+export const CYBER_TOOLTIP = {
+  backgroundColor: 'rgba(10,10,31,0.92)',
+  borderColor: 'rgba(167,139,250,0.35)',
+  borderWidth: 1,
+  padding: 10,
+  textStyle: { color: '#e5e7f4', fontSize: 12 },
+} as const
+
+/** 统一的 ECharts legend 样式（可选覆盖） */
+export const CYBER_LEGEND = {
+  textStyle: { color: '#94a3b8', fontSize: 12 },
+  icon: 'roundRect',
+} as const
+
+/** 数据刷新间隔（与实时面板匹配，保持脉冲节奏） */
+export const DATA_REFRESH_INTERVAL = 5000
+export const TIME_REFRESH_INTERVAL = 1000
+```
+
+---
+
+## 7. `src/types/chart.d.ts` — 枢纽节点类型
+
+在文件末尾追加：
+
+```ts
+/** 赛博数据中枢：节点状态 */
+export type CyberStatus = 'good' | 'warning' | 'danger' | 'critical'
+
+/** 枢纽节点：以抽象坐标 [0..100, 0..100] 表示业务节点 */
+export interface HubNode {
+  id: string
+  name: string
+  value: number                  // 活跃度 / 数值，决定节点大小与气泡强度
+  coord: [number, number]        // 抽象坐标
+  status: CyberStatus
+  description: string
+  category?: string              // 可选：业务分类，方便 tooltip 与着色
+}
+
+/** graph 布局方案备选：保留别名以便将来切换 */
+export type TopologyNode = HubNode
+```
+
+> 命名说明：之所以叫 `HubNode` 而不是 `mapNodes`，是为了**从命名层面彻底与地图割裂**，避免后来者再引入省名/经纬度。
+
+---
+
+## 8. `src/services/api/dashboard.ts` — 接口契约
+
+把原 `getRegionalHeatmap(...)` 这一行替换为：
+
+```ts
+getCyberNodes(params?: unknown): Promise<HubNode[]>
+```
+
+（如果你本文件里**没有** `getRegionalHeatmap`，那就只把上面这一行加进去，保持最小改动。）
+
+---
+
+## 9. `src/services/mock/dashboard.mock.ts` — 赛博节点数据
+
+把整个 `getRegionalHeatmap` 方法删掉，并在文件里新增以下方法（文件头部记得 `import type { HubNode, CyberStatus } from '@/types/chart'`）：
+
+```ts
+async getCyberNodes(): Promise<HubNode[]> {
+  await this.delay()
+  return [
+    { id: 'core_api',   name: '核心 API',      value: 96, coord: [50, 16], status: 'good',     description: '核心服务调用量持续高位' },
+    { id: 'cache',      name: 'Redis 缓存',     value: 88, coord: [78, 28], status: 'good',     description: '命中率 98.4%' },
+    { id: 'db',         name: '数据库',          value: 82, coord: [92, 50], status: 'warning',  description: '主库连接池接近上限' },
+    { id: 'queue',      name: '消息队列',        value: 71, coord: [84, 78], status: 'good',     description: '积压 120 条，正常范围' },
+    { id: 'log',        name: '日志采集',        value: 55, coord: [60, 92], status: 'good',     description: '采集延迟 < 200ms' },
+    { id: 'ml',         name: 'ML 推理',         value: 46, coord: [32, 88], status: 'warning',  description: 'GPU 使用率偏高' },
+    { id: 'cdn',        name: 'CDN 节点',        value: 64, coord: [10, 70], status: 'good',     description: '边缘节点健康' },
+    { id: 'firewall',   name: '防火墙',          value: 80, coord: [6,  30], status: 'danger',   description: '检测到异常 SYN 扫描' },
+    { id: 'auth',       name: '认证中心',        value: 90, coord: [22, 14], status: 'good',     description: '鉴权成功率 99.98%' },
+    { id: 'web',        name: 'Web 前端',        value: 74, coord: [32, 22], status: 'good',     description: '首屏 1.4s / FCP' },
+    { id: 'monitor',    name: '可观测性',        value: 67, coord: [68, 46], status: 'good',     description: 'Tracing / Metrics / Logs 三路正常' },
+    { id: 'abnormal',   name: '异常检测',        value: 52, coord: [16, 50], status: 'critical', description: '异常聚类：新出现模式 A-17' },
+  ]
+}
+
+private delay(ms = 300): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+```
+
+> 设计要点：
+> - 节点**围绕中心 `[50,50]`** 散布；坐标完全抽象，与地理位置无关。
+> - 节点名是**技术组件**（API/DB/缓存/队列…），比「课程/项目/告警」更贴合赛博感；你当然可以改成别的词，只要是抽象节点即可。
+> - 故意出现 `warning/danger/critical` 三种状态，这样中心图上**有红有黄有绿**，视觉不会单调。
+
+---
+
+## 10. `src/stores/dashboard.ts` — hubNodes 替代 regionalHeatmap
+
+### 10.1 state 层
+把 `regionalHeatmap: RegionData[]` 这一行**删掉**，替换为：
+
+```ts
+import type { HubNode } from '@/types/chart'
+
+// ...
+
+const hubNodes = ref<HubNode[]>([])
+```
+
+### 10.2 fetchAllData 层
+原调用 `service.getRegionalHeatmap({})` 的那一行改为：
+
+```ts
+service.getCyberNodes({})
+```
+
+然后把 `hubNodes.value = result` 赋上值；**其余字段（salesData / userDistribution / realTimeMetrics 等）保持不动**。
+
+### 10.3 计算属性
+如存在关于「地区热度最大值 / 总热度」等的 computed，请把它们**一并删除**（或改成基于 hubNodes 的指标，例如 `maxActiveNode`），否则会编译报错。
+
+---
+
+## 11. `src/views/Dashboard.vue` — 主视图改造（重头戏）
+
+### 11.1 模板层：把地图面板换成「赛博数据中枢」
+
+在 Dashboard.vue 模板里，把**原地图面板整块**（大约从
+
+```html
+<el-card class="dashboard-card animate-card" ...>
+  <template #header>
+    <div class="card-header">
+      <el-icon ...><MapLocation /></el-icon>
+      <span class="card-title">地区热度</span>
+    </div>
+  </template>
+  <BaseChart :option="mapChartOption" ... />
+</el-card>
+```
+
+替换为：
+
+```html
+<!-- 赛博数据中枢：中心节点驱动 12 个业务节点 + 流光连线 -->
+<el-card class="dashboard-card animate-card" :style="{ animationDelay: '0.45s' }" shadow="never">
+  <template #header>
+    <div class="card-header">
+      <el-icon :size="20" color="var(--neon-cyan)"><Histogram /></el-icon>
+      <span class="card-title">赛博数据中枢</span>
+      <span class="card-badge live">实时</span>
+    </div>
+  </template>
+  <BaseChart
+    :option="hubChartOption"
+    :loading="store.loading"
+  />
+</el-card>
+```
+
+> `:style="{ animationDelay: '0.45s' }"` 的作用是让中心面板比其他面板**稍晚一点出现**，形成从左上到右下的涟漪入场；数字你可以自调。
+
+### 11.2 `<script setup>` 顶部 import 同步
+
+```diff
+- import { MapLocation, ... } from '@element-plus/icons-vue'
++ import { Histogram, DataAnalysis, DataLine, PieChart,
++          TrendCharts, Sunny, Moon } from '@element-plus/icons-vue'
+```
+
+> 注：原 `MapLocation` 只在中心地图面板使用，删除即可。如果你的文件里 `MapLocation` 还在别的地方使用（例如 StatCard 的 icon 传入字符串），就保留它 — 这只是图标组件，不是地图组件。
+
+### 11.3 `hubChartOption` — 赛博数据中枢（ECharts cartesian2d + effectScatter + lines）
+
+在 `<script setup>` 里新增如下 computed（放在 `gaugeChartOption` 之前或之后都可以）。注意它**只依赖 `store.hubNodes`**，不再依赖地图/GeoJSON：
+
+```ts
+import { computed } from 'vue'
+import { CYBER_PALETTE, CYBER_TOOLTIP } from '@/utils/constants'
+import type { CyberStatus, HubNode } from '@/types/chart'
+
+// —— 工具函数：把 CyberStatus 翻译成颜色
+function statusToColor(status: CyberStatus): string {
+  switch (status) {
+    case 'good':     return CYBER_PALETTE.neonCyan
+    case 'warning':  return CYBER_PALETTE.warnOrange
+    case 'danger':   return CYBER_PALETTE.neonPink
+    case 'critical': return CYBER_PALETTE.dangerRed
+    default:         return CYBER_PALETTE.neonPurple
+  }
+}
+function statusToLabel(status: CyberStatus): string {
+  if (status === 'good') return '正常'
+  if (status === 'warning') return '注意'
+  if (status === 'danger') return '告警'
+  return '严重'
+}
+
+// —— 中心枢纽图 option
+const hubChartOption = computed(() => {
+  const nodes = store.hubNodes
+  const center: [number, number] = [50, 50]
+
+  // 1. 外层 HUD 环（3 层同心虚线圆，纯装饰，没有数据含义）
+  const ringSeries = [22, 36, 46].map((r) => ({
+    type: 'scatter' as const,
+    coordinateSystem: 'cartesian2d' as const,
+    symbolSize: r * 2,
+    silent: true,
+    data: [{ value: [...center] }],
+    itemStyle: {
+      color: 'transparent',
+      borderColor: r === 46 ? 'rgba(167,139,250,0.18)'
+                 : r === 36 ? 'rgba(34,211,238,0.22)'
+                             : 'rgba(52,211,153,0.18)',
+      borderWidth: 1,
+      borderType: 'dashed',
+    },
+    z: 1,
+  }))
+
+  // 2. 业务节点（effectScatter，脉冲）
+  const nodeSeries = nodes.map((n, i) => ({
+    name: n.name,
+    type: 'effectScatter' as const,
+    coordinateSystem: 'cartesian2d' as const,
+    symbolSize: 10 + Math.max(0, n.value - 40) * 0.22,
+    data: [{ value: [...n.coord, n.value], name: n.name }],
+    rippleEffect: { brushType: 'stroke' as const, scale: 3.5, period: 3.5 + (i % 4) * 0.4 },
+    itemStyle: {
+      color: statusToColor(n.status),
+      shadowBlur: 14,
+      shadowColor: statusToColor(n.status),
+      opacity: 0.95,
+    },
+    label: {
+      show: true,
+      position: 'top',
+      formatter: n.name,
+      color: '#c7d2fe',
+      fontSize: 11,
+      textBorderColor: 'rgba(10,10,31,0.85)',
+      textBorderWidth: 3,
+    },
+    emphasis: { scale: 1.4 },
+    z: 3,
+  }))
+
+  // 3. 中心节点（大 scatter，紫青径向渐变发光）
+  const centerSeries = {
+    name: '数据中枢',
+    type: 'scatter',
+    coordinateSystem: 'cartesian2d',
+    symbolSize: 80,
+    data: [{ value: [...center, 100] }],
+    itemStyle: {
+      color: {
+        type: 'radial', x: 0.5, y: 0.5, r: 0.7,
+        colorStops: [
+          { offset: 0,    color: '#f5f3ff' },
+          { offset: 0.35, color: '#a78bfa' },
+          { offset: 0.7,  color: '#7c3aed' },
+          { offset: 1,    color: '#22d3ee' },
+        ],
+      },
+      shadowBlur: 46,
+      shadowColor: 'rgba(167,139,250,0.85)',
+    },
+    label: {
+      show: true,
+      position: 'inside',
+      formatter: '数据\n中枢',
+      color: '#f8fafc',
+      fontSize: 14,
+      fontWeight: 700,
+      lineHeight: 18,
+      align: 'center',
+    },
+    emphasis: { scale: 1.1 },
+    z: 5,
+  }
+
+  // 4. 流光连线（从中心节点到每个业务节点，effect lines）
+  const lineSeries = nodes.map((n, i) => ({
+    name: `${n.name}-link`,
+    type: 'lines' as const,
+    coordinateSystem: 'cartesian2d' as const,
+    effect: {
+      show: true,
+      period: 4 + (i % 5),
+      trailLength: 0.25,
+      symbol: 'arrow',
+      symbolSize: 5,
+      color: statusToColor(n.status),
+    },
+    lineStyle: {
+      color: statusToColor(n.status),
+      width: 1.1,
+      opacity: 0.55,
+      curveness: 0.28,
+    },
+    data: [{ coords: [center, n.coord] }],
+    silent: true,
+    z: 2,
+  }))
+
+  return {
+    tooltip: {
+      trigger: 'item',
+      ...CYBER_TOOLTIP,
+      formatter: (params: any) => {
+        if (!params?.data) return ''
+        const node = nodes.find((n: HubNode) => n.name === params.seriesName)
+        if (params.seriesName === '数据中枢') {
+          return `<b>赛博数据中枢</b><br/>共驱动 ${nodes.length} 个业务节点`
+        }
+        if (!node) return ''
+        return `<b>${node.name}</b><br/>活跃度：${node.value}<br/>状态：${statusToLabel(node.status)}<br/><span style="color:#94a3b8">${node.description}</span>`
+      },
+    },
+    xAxis: { type: 'value', min: 0, max: 100, show: false },
+    yAxis: { type: 'value', min: 0, max: 100, show: false, inverse: true },
+    grid: { left: 8, right: 8, top: 8, bottom: 8, containLabel: false },
+    series: [
+      ...ringSeries,
+      ...lineSeries,
+      ...nodeSeries,
+      centerSeries,
+    ],
+  }
+})
+```
+
+> 说明：
+> - `inverse: true` 让 `y=0` 位于画面**顶部**，让我们在 coord[1]=16 附近的数据自然位于上半区（像天线一样）。
+> - 三层虚线圆环（半径 22 / 36 / 46）是装饰，不参与数据；如果你觉得太花哨，把数组改成只保留 `[36]` 就足够干净。
+> - `effectScatter` 的脉冲 `period` 做了 `(i % 5)` 微扰动，这样 12 个节点**不会同时脉冲**，画面呼吸感更强。
+> - `lines.effect.symbol = 'arrow'` 配合半透明流线，可传达「数据流」方向。
+
+### 11.4 其他 ECharts 图表统一换赛博色板
+
+在 Dashboard.vue 里的 4 个图表（销售双线 / 用户饼图 / 双仪表盘 / 项目进度横向条）按下面模板分别换色：
+
+#### 11.4.1 销售额趋势（salesChartOption）
+```ts
+// 线颜色：青 / 紫；面积：同色极浅 alpha
+// 用 CYBER_PALETTE.neonCyan + CYBER_PALETTE.neonPurple 作为两条主色
+// xAxis/yAxis 颜色改为 textMuted；分割线为 rgba(167,139,250,0.18)
+// tooltip 用 CYBER_TOOLTIP
+```
+
+具体到代码：把原 `salesChartOption` 里的硬编码颜色改为：
+- line1 color → `CYBER_PALETTE.neonCyan`
+- line2 color → `CYBER_PALETTE.neonPurple`
+- areaStyle 的 rgba 颜色从 `rgba(24,144,255,0.3)` 改为 `rgba(34,211,238,0.18)` 与 `rgba(167,139,250,0.18)`
+- `legend.textStyle.color = CYBER_PALETTE.textMuted`
+- `xAxis.axisLine.lineStyle.color = 'rgba(167,139,250,0.35)'`
+- `xAxis.axisLabel.color = CYBER_PALETTE.textMuted`
+- `yAxis.splitLine.lineStyle.color = 'rgba(124,58,237,0.18)'`
+
+#### 11.4.2 用户分布（userChartOption）—— 改为空心环
+```ts
+radius: ['52%', '72%'],
+itemStyle: {
+  color: (params: any) => {
+    // 使用紫-青-绿 循环
+    const pool = [
+      CYBER_PALETTE.neonPurple,
+      CYBER_PALETTE.neonCyan,
+      CYBER_PALETTE.neonGreen,
+      CYBER_PALETTE.neonPurple2,
+      CYBER_PALETTE.neonCyan2,
+    ]
+    return pool[params.dataIndex % pool.length]
+  },
+  borderColor: 'rgba(10,10,31,0.95)',
+  borderWidth: 2,
+},
+label: { color: CYBER_PALETTE.textMuted, fontSize: 11 },
+tooltip: { ...CYBER_TOOLTIP, trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+```
+
+#### 11.4.3 实时监控仪表盘（gaugeChartOption）
+- `axisLine.lineStyle.color`：原来的 `[[0.3, green], [0.7, orange], [1, red]]` —— 把 green 换为 `CYBER_PALETTE.neonGreen`、orange 换为 `CYBER_PALETTE.warnOrange`、red 保持 `CYBER_PALETTE.dangerRed`
+- `pointer.itemStyle.color = CYBER_PALETTE.neonPurple` 或 `'auto'`
+- `detail.color = CYBER_PALETTE.textMain`、`title.color = CYBER_PALETTE.textMuted`
+- 两张 gauge 一个显示 CPU、一个显示内存（保持当前行为即可）
+
+#### 11.4.4 项目进度（progressChartOption）
+- `series.data.itemStyle.color` 按 status 映射：`completed → neonGreen`、`in_progress → neonCyan`、`pending → neonPurple`、`not_started → #64748b`
+- `xAxis.axisLabel.color = CYBER_PALETTE.textMuted`
+- `xAxis.splitLine.lineStyle.color = 'rgba(124,58,237,0.18)'`
+- `barWidth: 14`（比默认略窄，更锐利）
+- `series.label.color = CYBER_PALETTE.textMuted`，position 保持 `right`
+
+### 11.5 面板与头部视觉
+
+在 Dashboard.vue 的 `<style scoped lang="scss">` 里，**重写**以下规则（其他规则保留，如：`.dashboard-grid`、`.stat-cards-row` 等）：
+
+```scss
+@use '../assets/styles/mixins.scss' as *;
+
+.dashboard {
+  height: 100%;                    /* 占满 #app 已经声明的 100vh */
+  display: flex;
+  flex-direction: column;
+}
+
+/* —— 头部：赛博霓虹标题 + 右上时间卡 —— */
+.dashboard-header {
+  padding: var(--space-lg) 0;
+  background: linear-gradient(180deg, var(--bg-secondary), rgba(10,10,31,0));
+  position: relative;
+
+  .header-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+    @include mobile {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+
+  .title-section {
+    .dashboard-title {
+      font-size: 1.8rem;
+      letter-spacing: 4px;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+
+      .title-text {
+        background: linear-gradient(90deg, #e0e7ff, #a78bfa 52%, #22d3ee);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        filter: drop-shadow(0 0 8px rgba(167,139,250,0.35));
+      }
+    }
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      letter-spacing: 1px;
+    }
+  }
+
+  .theme-btn {
+    color: var(--text-secondary);
+    font-size: 1.1rem;
+    &:hover { color: var(--neon-cyan); }
+  }
+
+  .time-card {
+    @include cyber-border(var(--neon-cyan));
+    background: var(--bg-tertiary);
+    padding: 6px 16px;
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    .current-time {
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--neon-cyan);
+      letter-spacing: 2px;
+      text-shadow: 0 0 8px rgba(34,211,238,0.45);
+    }
+    .current-date {
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      letter-spacing: 1px;
+    }
+
+    &::before {
+      /* 在线脉冲点 */
+      content: '';
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      @include cyber-pulse(var(--neon-green));
+    }
+  }
+}
+
+/* —— 主体 —— */
+.dashboard-main {
+  flex: 1;
+  padding: var(--space-md) 0;
+  overflow: hidden;            /* 永远不出现滚动条 */
+}
+
+.page-loading {
+  display: flex;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+/* —— 网格：两列 —— */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-md);
+  height: 100%;
+  @include mobile { grid-template-columns: 1fr; }
+}
+
+/* —— 面板 —— */
+.dashboard-card {
+  background: linear-gradient(180deg, rgba(18,18,46,0.92), rgba(10,10,31,0.92)) !important;
+  @include cyber-border(var(--neon-purple));
+  @include cyber-hover;
+  border-radius: var(--radius-md) !important;
+  @include card-enter-animation;
+
+  :deep(.el-card__header) {
+    background: linear-gradient(90deg, rgba(124,58,237,0.16), rgba(34,211,238,0.06));
+    border-bottom: 1px solid rgba(167,139,250,0.25);
+    padding: 10px 16px;
+  }
+  :deep(.el-card__body) {
+    padding: 8px 12px;
+    height: 300px;            /* 保证中心图有足够高度显示 12 个节点 */
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 2px;
+      color: var(--text-primary);
+    }
+    .card-badge {
+      margin-left: auto;
+      font-size: 0.72rem;
+      letter-spacing: 2px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      color: var(--neon-cyan);
+      background: rgba(34,211,238,0.10);
+      border: 1px solid rgba(34,211,238,0.45);
+      &.live {
+        color: var(--neon-pink);
+        background: rgba(244,114,182,0.10);
+        border-color: rgba(244,114,182,0.5);
+        @include cyber-pulse(var(--neon-pink));
+      }
+    }
+  }
+}
+
+/* —— 顶部指标卡行（跨 2 列） —— */
+.stat-cards-row {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-md);
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+
+  :deep(.el-card__body) { display: none; }
+
+  @include mobile {
+    grid-template-columns: 1fr;
+    grid-column: span 1;
+  }
+}
+```
+
+> 重要提醒：`.dashboard-card :deep(.el-card__body) { height: 300px; }` 是为了给中心枢纽图（12 个节点 + 三层环 + 连线）足够垂直空间；如果你的屏幕高度不足，可以把 300px 改为 `min(300px, calc((100vh - 240px) / 3))` 或类似表达。
+
+---
+
+## 12. `src/components/widgets/StatCard.vue` — 赛博数字卡
+
+重写 `template/style` 为下面版本（**保留 props 不变**，只升级视觉）：
+
+```html
+<template>
+  <div class="stat-card" :style="{ borderLeftColor: color }">
+    <div class="stat-icon" v-if="icon" :style="{ color }">
+      <el-icon :size="24"><component :is="icon" /></el-icon>
+    </div>
+    <div class="stat-content">
+      <div class="stat-title">{{ title }}</div>
+      <div class="stat-value" :style="{ color }">{{ prefix }}{{ formattedValue }}{{ suffix }}</div>
+      <div v-if="growth !== undefined" class="stat-growth"
+           :class="growthClass">
+        {{ growth >= 0 ? '+' : '' }}{{ growth }}%
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { formatNumber } from '@/utils/formatters'
+
+const props = withDefaults(
+  defineProps<{
+    title: string
+    value: number
+    prefix?: string
+    suffix?: string
+    growth?: number
+    icon?: string
+    color?: string
+  }>(),
+  { prefix: '', suffix: '', color: '#a78bfa' }
+)
+
+const formattedValue = computed(() => formatNumber(props.value))
+const growthClass = computed(() => ({
+  positive: props.growth !== undefined && props.growth > 0,
+  negative: props.growth !== undefined && props.growth < 0,
+}))
+</script>
+
+<style scoped lang="scss">
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: 14px 16px;
+  background: linear-gradient(180deg, rgba(18,18,46,0.9), rgba(10,10,31,0.95));
+  border: 1px solid rgba(167,139,250,0.28);
+  border-left-width: 3px;
+  border-radius: var(--radius-md);
+  position: relative;
+  overflow: hidden;
+  transition: transform var(--transition-medium), box-shadow var(--transition-medium), border-color var(--transition-medium);
+
+  /* 右下轻微青角标 */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto -1px -1px auto;
+    width: 14px;
+    height: 14px;
+    border-bottom: 2px solid var(--neon-cyan);
+    border-right: 2px solid var(--neon-cyan);
+    pointer-events: none;
+  }
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 14px rgba(167,139,250,0.4), 0 8px 24px rgba(0,0,0,0.55);
+    border-color: rgba(167,139,250,0.6);
+  }
+
+  .stat-icon {
+    flex: 0 0 auto;
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(124,58,237,0.14);
+    border-radius: var(--radius-md);
+  }
+
+  .stat-content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .stat-title {
+    font-size: 0.82rem;
+    letter-spacing: 2px;
+    color: var(--text-secondary);
+  }
+
+  .stat-value {
+    font-size: 1.65rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+    text-shadow: 0 0 8px currentColor;       /* 数字发光 */
+    letter-spacing: 1px;
+  }
+
+  .stat-growth {
+    font-size: 0.78rem;
+    margin-top: 2px;
+    color: var(--text-tertiary);
+    &.positive { color: var(--neon-green); text-shadow: 0 0 6px rgba(52,211,153,0.45); }
+    &.negative { color: #f87171; text-shadow: 0 0 6px rgba(239,68,68,0.35); }
+  }
+}
+</style>
+```
+
+---
+
+## 13. `src/__tests__/App.spec.ts` — 最小调整（如需要）
+
+如果你在第 11.2 步删除了 `MapLocation` 导致其他地方没有引用它，那么测试文件本身不需要动。如果 Vue Test Utils 在挂载时仍然需要 router，则保留原 `createRouter` 的测试代码即可。**本提示词**不要求你写新的 ECharts 测试。
+
+---
+
+## 14. 验收清单（必须逐条满足，最后一条尤其关键）
+
+- [x] 中心区域**不再出现** `type: 'map'` / `map: 'china'` / `registerMap` / `geo` / `datav.aliyun.com` —— 取而代之是 `cartesian2d + effectScatter + lines` 的赛博数据中枢图。
+- [x] 背景是纯黑 / 深紫黑；网格、扫描线存在但不喧宾夺主。
+- [x] 主色：紫 `#a78bfa`；辅助：青 `#22d3ee` / 绿 `#34d399`；告警色保持 `#ef4444`。
+- [x] 中心节点有「发光径向渐变 + 文字 `数据/中枢`」，周围 12 个业务节点，各自按 status 上色，value 控制节点大小。
+- [x] 节点之间存在**动态流光连线**（effect lines arrow），至少 1 条线能看到「箭头脉冲」移动。
+- [x] 顶部标题有青蓝渐变 + text-shadow 发光；右上时间卡有青蓝边框与绿色「在线脉冲」小圆点。
+- [x] 指标卡的数字带 `text-shadow: 0 0 8px currentColor`（霓虹发光）。
+- [x] 面板 `:hover` 会出现紫霓虹外发光 + 轻微上浮。
+- [x] 所有 ECharts 图表的 tooltip 保持统一深色 + 紫色描边。
+- [x] 页面 `body` 与 `#app` `overflow:hidden`，**没有滚动条**。
+- [x] `npm run lint` 通过。
+- [x] `npm run test:unit` 通过。
+- [x] `npm run build` 通过。
+- [x] `npm run dev` 启动后在浏览器打开 `http://localhost:5173/` 能看到整张赛博大屏，控制台没有红色报错（ECharts 内部的 warning 可接受）。
+
+---
+
+## 15. 分支与 commit 建议
+
+- 新建分支：`git checkout -b feat/cyber-theme`
+- 分步提交 message（中文即可，利于后续 cherry-pick）：
+  1. `chore(echarts): 移除地图/GeoJSON 注册依赖`
+  2. `style(theme): 引入赛博霓虹色板变量`
+  3. `style(globals): 纯黑深紫背景 + 细网格 + 扫描线`
+  4. `feat(types/services/store): 抽象 hubNodes 数据替代地区热度`
+  5. `feat(dashboard): 中心图替换为赛博数据中枢（cartesian2d effectScatter + lines）`
+  6. `style(dashboard/charts): 销售/用户分布/双仪表盘/进度条换色`
+  7. `style(cards): 数字发光 + 紫青霓虹边框指标卡`
+  8. `chore(lint): 修正未使用 import 等 lint 问题`
+  9. `test: 同步 App.spec.ts`
+- push 到 origin：`git push -u origin feat/cyber-theme`
+
+---
+
+## 16. 给「之后想再调整风格」的备忘（不要删除）
+
+- **想更赛博朋克：** 把背景中的 `repeating-linear-gradient` 扫描线加粗；把节点半径 22/36/46 改为 24/42/58；把 hubChartOption 的中心 scatter `symbolSize: 80` 提到 96。
+- **想更克制：** 删掉 ringSeries 中半径 22 和 46，只留 36；把 `effectScatter.rippleEffect.scale` 从 3.5 降到 2.0；把 `.dashboard-card` 的紫边 border 从 0.28 alpha 降到 0.18。
+- **想换成纯青色**（而不是紫主色）：把 `--neon-purple` 与 `--neon-cyan` 互换；把 `CYBER_PALETTE` 前两栏互换；再跑 lint/build/dev 即可切换主题。
+- **想接入真实数据：** 保持 `stores/dashboard.ts` 结构，只把 `service.getCyberNodes({})` 的底层实现替换为你自己的后端；UI 无需改动。
+
+---
+
+> 实施时按照第 0 节顺序逐步修改，每一步结束都执行 `npm run dev` 看一眼；如果出现报错，优先排查「未使用的 import / 未使用的变量 / vue-tsc 报错」。

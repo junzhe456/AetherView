@@ -1,6 +1,6 @@
-# AetherView / 如意数据大屏 — GitHub 提交与发布流程提示词
+# AetherView / 以太视图数据大屏 — GitHub 提交与发布流程提示词
 
-> 适用场景：你已经完成了「如意数据大屏」(AetherView) 项目的前端代码，现在要把它
+> 适用场景：你已经完成了「以太视图数据大屏」(AetherView) 项目的前端代码，现在要把它
 > 规范地提交到 GitHub 并作为公开开源教学项目发布。本提示词用于指导执行该流程
 > 的开发者（或作为你交给 AI 的完整任务指令）。
 
@@ -9,7 +9,7 @@
 ## 0. 项目基础信息（先抄录一遍，便于写 commit 和仓库说明）
 
 - 项目英文名：AetherView
-- 项目中文名：如意数据大屏
+- 项目中文名：以太视图数据大屏
 - 项目定位：一个公开开源的教学型数据大屏项目。用于帮助学生与初学者从 0 到 1
   学习如何动手制作一个数据可视化大屏（Vue 3 + Vite + TypeScript +
   Element Plus + ECharts + vue-echarts）。
@@ -325,7 +325,7 @@ git rm -r --cached dist
 - 第一次提交全部源码时使用：
 
   ```
-  git commit -m "初始化如意数据大屏前端项目（AetherView）"
+  git commit -m "初始化以太视图数据大屏前端项目（AetherView）"
   ```
 
 - 若本次只在补充 / 修改 `docs/` 的提示词，使用：
@@ -430,7 +430,7 @@ git ls-remote --heads origin
 如果本次提交后，`README.md` 还是 `vue-create` 的默认模板，建议再补一次
 提交（可以和代码提交分开做）：
 
-1. 把项目标题改为 `AetherView 如意数据大屏`。
+1. 把项目标题改为 `AetherView 以太视图数据大屏`。
 2. 在 README 中写一段「项目简介 / 技术栈 / 快速开始 / 目录结构 /
    License」等内容（中文即可）。
 3. 建议添加 `LICENSE` 文件（推荐 MIT）。
@@ -527,7 +527,7 @@ git diff --stat
 # 9) 暂存 + 提交
 git add -A
 git status --short
-git commit -m "初始化如意数据大屏前端项目（AetherView）"
+git commit -m "初始化以太视图数据大屏前端项目（AetherView）"
 
 # 10) 推送（已存在 origin，直接推送）
 git push -u origin master

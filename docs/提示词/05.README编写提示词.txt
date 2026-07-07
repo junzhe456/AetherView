@@ -1,0 +1,477 @@
+# AetherView / 以太视图数据大屏 — README 编写提示词
+
+> 适用场景：你已经完成了「以太视图数据大屏」(AetherView) 项目的前端代码，现在需要为它写一份面向开源社区和学习者的 README.md。
+>
+> 核心原则：**诚实、准确、专业、不夸大、不虚构。**
+
+---
+
+## 一、写之前必须做的三件事
+
+### 1.1 阅读以下文件，理解项目实际情况
+
+写任何内容之前，请先阅读并核对这些文件里的信息：
+
+```
+package.json                 # 依赖版本、scripts、engines、name
+README.md                    # 现有内容（如果存在）
+src/views/Dashboard.vue      # 主页面，理解页面有哪些模块
+src/types/chart.d.ts         # 数据模型
+src/services/api/dashboard.ts # Service 接口定义
+src/services/mock/dashboard.mock.ts  # Mock 实现
+src/services/factory.ts      # mock / api 切换机制
+src/stores/dashboard.ts      # 状态管理，理解有哪些数据
+src/__tests__/App.spec.ts    # 测试覆盖情况
+vite.config.ts               # 构建配置
+vitest.config.ts             # 测试配置
+eslint.config.ts             # lint 配置
+```
+
+### 1.2 检查以下文件是否存在，决定 README 怎么写
+
+| 文件/目录 | 存在吗？ | 如果存在怎么写 | 如果不存在怎么写 |
+|---|---|---|---|
+| `docs/screenshots/dashboard-1920x1080.png` | — | 在「项目预览」章节用 `![...]()` 引用 | 在「项目预览」章节写「截图可通过自动化截图命令生成，当前尚未生成」；**不要硬写不存在的图片链接** |
+| `src/services/mock/realtimeSimulator.ts` | — | 在「实时数据模拟」章节写已实现的功能，并简要说明 | 在「实时数据模拟」或「后续计划」章节写「按提示词文档可扩展」 |
+| `src/tests/e2e/` 或 `playwright.config.ts` | — | 写 Playwright E2E 测试已接入 | 不要写 E2E 测试 |
+| `LICENSE` | — | 在最后一节写协议类型 | 可以写"MIT 协议，详见根目录 LICENSE 文件"（即使还没有这个文件也可以说明"计划添加"） |
+
+### 1.3 提取 package.json 中的真实信息
+
+打开 `package.json`，提取并准确记录以下字段：
+
+- `name`：项目名（当前是 `aetherview`）
+- `version`：版本号（当前是 `0.0.0`）
+- `engines.node`：Node 版本要求（当前是 `^22.18.0 || >=24.12.0`）
+- `scripts` 中的所有命令名：只写 README 中真正存在的
+- `dependencies`：列出关键依赖和版本号
+- `devDependencies`：列出工具链依赖和版本号
+
+**不要抄网上别的项目的依赖清单。** 也不要把依赖版本号写得比 package.json 里高（例如写 "ECharts 7" 而 package.json 里实际是 6.1）。
+
+---
+
+## 二、项目名称与品牌用语
+
+### 2.1 允许使用的名称
+
+- **英文名**：AetherView
+- **中文名**：以太视图 或 以太视图数据大屏
+- **组合名**：`AetherView | 以太视图` 或 `AetherView（以太视图）`
+
+### 2.2 禁止使用的名称
+
+- ❌ 如意数据大屏
+- ❌ RuyiBigScreen
+- ❌ 如意国风
+- ❌ 任何包含"如意"字样的表述
+
+### 2.3 一句话介绍建议（放在 README 顶部标题下方）
+
+> 基于 Vue 3 + TypeScript + ECharts 的教学型数据可视化大屏项目。
+
+或者更简洁：
+
+> 教学型数据可视化大屏 — Vue 3 + TypeScript + ECharts。
+
+---
+
+## 三、README 结构建议
+
+按以下顺序组织内容。可以根据实际项目情况微调章节顺序，但**不要**跳过关键信息。
+
+```
+# AetherView | 以太视图
+（一句话介绍）
+
+## 项目预览
+（截图 / 截图说明）
+
+## 项目简介
+（这是什么项目、面向谁、解决什么教学问题）
+
+## 核心特性
+（列表，6-10 条，每 1 条说 1 个真实功能）
+
+## 技术栈
+（按类别分组：框架、图表、状态、数据请求、测试、代码质量）
+
+## 页面内容
+（列出当前页面实际包含的模块，不要虚构；例如：顶部标题栏、核心指标卡 ×4、销售额趋势折线图、用户分布饼图、以太数据中枢、项目进度、系统实时指标）
+
+## 实时数据模拟
+（如果有 simulator.ts，介绍它做什么；如果没有，写成可扩展方向或后续计划）
+
+## 项目结构
+（核心目录树，不要列 node_modules，不要写得太长；15-25 行足够）
+
+## 快速开始
+（环境要求 / 安装依赖 / 启动开发服务 / 浏览器访问地址）
+
+## 常用命令
+（只写 package.json 中真实存在的 scripts；用代码块）
+
+## 数据源说明
+（当前是 mock；mock/api 的切换机制；如何切换到真实 API）
+
+## 自动化截图
+（如果有截图脚本，写命令和输出路径；如果没有，写到"后续计划"）
+
+## 测试与质量保障
+（列出项目已有的工具链：TypeScript、ESLint、oxlint、Prettier、Vitest、husky、lint-staged；没有的工具不要写）
+
+## 适合学习什么
+（面向学生，说明通过这个项目能学到什么）
+
+## 后续计划
+（合理规划，不要列 20 条；6-10 条合适；所有已完成的内容不要出现在这里）
+
+## License
+（协议说明）
+```
+
+---
+
+## 四、每个章节的写作原则
+
+### 4.1 项目预览
+
+- 如果 `docs/screenshots/dashboard-1920x1080.png` 存在：
+  ```md
+  ![AetherView 数据大屏](docs/screenshots/dashboard-1920x1080.png)
+  ```
+- 如果不存在：
+  ```md
+  > 项目截图可通过自动化截图命令生成，默认输出到 `docs/screenshots/dashboard-1920x1080.png`。
+  > 当前截图目录尚未生成图片文件。
+  ```
+- **不要**写 `![alt](not/exist/path.png)`，这种链接在 GitHub 上会显示破图图标，非常难看。
+- **不要**用 emoji 作为占位图。
+
+### 4.2 项目简介
+
+- 3-5 句话说清楚：这是什么、面向谁、解决什么问题。
+- 可以列出 4-5 类目标学习者。
+- **不要**写"企业级生产系统"、"工业级大屏"、"AI 智能数据可视化平台"等夸大表述。
+- **不要**写"由 AI 自动生成"作为卖点。
+
+### 4.3 核心特性
+
+- 6-10 条，每条 1 句话。
+- 每条说 1 个**真实存在**的功能。
+- 举例：
+  - ✅ 以太数据中枢：通过 effectScatter + lines 展示 12 个节点联动
+  - ✅ Pinia 状态管理，数据与视图分离
+  - ✅ Service 层抽象，mock / 真实 API 可切换
+  - ❌ "海量数据处理能力"（项目没这个功能）
+  - ❌ "实时数据自动刷新"（如果 simulator.ts 还没写）
+
+### 4.4 技术栈
+
+- **必须**根据 `package.json` 中真实依赖版本来写。
+- 如果你不确定某个依赖的用途，先查一下再写。
+- 示例：
+  ```
+  - Vue 3.5（Composition API + <script setup>）
+  - Vite 8
+  - ECharts 6
+  - Element Plus 2.14
+  - Pinia 3
+  - Axios 1.18
+  - TypeScript 6
+  - Vitest 4
+  - ESLint 10
+  - Prettier 3.8
+  - husky 9 + lint-staged 17
+  ```
+- **不要**写"WebSocket"、"MSW"、"Playwright"等 package.json 中不存在的依赖。
+
+### 4.5 页面内容
+
+- 打开 `Dashboard.vue`，浏览 `<template>` 部分，把实际看到的模块列出来。
+- 每 1 条给 1 个简短说明（10-20 个字）。
+- 示例：
+  ```
+  - 顶部标题栏：项目名称、当前时间、主题切换按钮
+  - 核心指标卡片：总销售额、总用户数、项目平均进度、活跃度
+  - 销售额趋势：折线图，展示 1 月到 7 月的 online / offline 对比
+  - 用户分布：饼图，展示 5 个流量来源的占比
+  - 以太数据中枢：12 个业务节点及其联动关系（effectScatter + lines）
+  - 项目进度：6 个阶段的进度与状态
+  - 系统实时指标：CPU、内存、磁盘、网络的模拟负载
+  ```
+- **不要**写"实时动态与告警"、"排名榜单"、"能力雷达"等页面里没有的模块。
+
+### 4.6 实时数据模拟
+
+- **如果 `realtimeSimulator.ts` 不存在**：说明这是一个可扩展方向，指向 `docs/提示词/04.以太视图数据大屏-模拟实时数据变化效果提示词.txt`，让学习者可以按提示词动手实现。
+- **如果 `realtimeSimulator.ts` 存在**：说明它做了什么（哪些数据模块会变化、大概的刷新频率），以及它的设计思路（例如"基于上一帧数据生成下一帧"、"帧计数器控制不同频率"）。
+- **不要**假装已经实现了还没写的功能。
+
+### 4.7 项目结构
+
+- 目录树只写到核心层级，不要钻得太深。
+- 每个路径后面可以加一行简短注释（# 或 # 注释），说明这个文件是做什么的。
+- 15-25 行比较合适。
+- **不要**包含 `node_modules/`、`dist/`、`.git/`。
+- **不要**把所有文件列出来。
+
+### 4.8 快速开始
+
+- **环境要求**：写 package.json `engines.node` 里的真实版本。
+- **安装依赖**：`npm install`。
+- **启动开发服务**：统一用 `10001` 端口，命令写成：
+  ```bash
+  npm run dev -- --host 127.0.0.1 --port 10001
+  ```
+- **浏览器访问**：`http://127.0.0.1:10001/`
+- **不要**写 `pnpm` 或 `yarn`，除非 package.json 里真的有用到（当前项目没有）。
+
+### 4.9 常用命令
+
+- **只写 package.json scripts 中真实存在的命令。**
+- 用代码块展示，每条命令可以加 1 句中文注释说明作用。
+- 示例：
+  ```bash
+  npm run dev            # 启动开发服务
+  npm run dev:mock       # 启动 mock 开发模式
+  npm run build          # 类型检查 + 生产构建
+  npm run preview        # 预览构建产物
+  npm run lint           # 运行全部 lint 检查
+  npm run format         # Prettier 格式化 src 目录
+  npm run test:unit      # Vitest 单元测试
+  npm run type-check     # vue-tsc 类型检查
+  ```
+- **不要**写 `npm run test`（package.json 里只有 `test:unit`）。
+- **不要**写 `npm run test:e2e`（没有 Playwright 配置）。
+- **不要**写 `npm run screenshot`（没有截图脚本）。
+
+### 4.10 数据源说明
+
+- 当前项目默认是 mock，如实写。
+- `factory.ts` 里有 `VITE_USE_MOCK` 切换机制，把这个机制写清楚：
+  ```ts
+  const useMock = import.meta.env.VITE_USE_MOCK !== 'false'
+  ```
+- 说明当前 `false` 仍回落 mock（真实 API 服务留作后续接入）。
+- 告诉读者如果想接真实 API，该在哪个文件写实现。
+- **不要**说"已接入真实后端"。
+
+### 4.11 测试与质量保障
+
+- **只列项目里真实存在的工具**。
+- 示例（当前 AetherView 项目的实际情况）：
+  ```
+  - TypeScript 类型检查（vue-tsc）
+  - ESLint
+  - oxlint
+  - Prettier
+  - Vitest 单元测试
+  - husky + lint-staged 提交前检查
+  ```
+- **不要**写"Playwright E2E 测试"、"Cypress"、"Storybook"、"Jest"等没有接入的工具。
+
+### 4.12 适合学习什么
+
+- 面向学生视角，列出能从这个项目学到的知识点。
+- 5-8 条合适。
+- 示例：
+  ```
+  - Vue 3 Composition API 与 <script setup> 的实际使用
+  - 数据大屏的布局思路：标题栏、指标卡、图表网格
+  - ECharts 图表的封装与配置（折线图、饼图、effectScatter、lines、仪表盘）
+  - Pinia 状态管理与数据流向：views → stores → services → mock/api
+  - Service 层抽象与 mock/api 可切换设计
+  - TypeScript 类型定义与严格模式的使用
+  - Vitest 单元测试在 Vue 项目中的接入方式
+  - ESLint / Prettier / husky / lint-staged 组成的代码质量链路
+  ```
+
+### 4.13 后续计划
+
+- 写**还没完成**但合理的事项。
+- 6-10 条合适。
+- 示例：
+  ```
+  - 实现实时数据模拟器，让页面数据持续变化
+  - 接入真实 API 服务的 HttpDashboardService 实现
+  - 为核心图表增加更多单元测试
+  - Playwright E2E 测试
+  - 自动化截图脚本
+  - 更多主题与配色方案
+  - 部署示例
+  ```
+- **不要**把已经完成的事项列在"后续计划"里。
+
+### 4.14 License
+
+- 如果有 LICENSE 文件，写明协议类型（通常是 MIT）。
+- 如果还没有 LICENSE 文件，可以写成"计划采用 MIT 协议"或"详见 LICENSE 文件"。
+
+---
+
+## 五、写作风格要求
+
+### 5.1 语言
+
+- 以中文为主。
+- 技术名词保留英文（例如 ECharts、Pinia、Composition API），不需要翻译。
+- 不要混用半中半英。
+- 不要写日语、韩语等其它语言。
+
+### 5.2 语气
+
+- 专业、平实、友好。
+- 不要写营销文案风格。
+- 不要写招聘/招生/推销口吻。
+- 不要使用 emoji 密集排版；少量用于列表前点缀是可接受的，但推荐**完全不用 emoji**，让文档干净易读。
+- 不要使用过多感叹号。
+- 不要写"震惊！"、"必看！"、"强烈推荐！"之类的标题党文字。
+
+### 5.3 格式
+
+- 标题层级清晰：`#` → `##` → `###`，不要跳级使用 `####`。
+- 命令行、代码片段使用 fenced code block（```` ``` ````）。
+- 文件路径、配置键名等使用 inline code（`` ` ``）。
+- 段落之间留空行。
+- 不要写过长的段落；一个段落超过 6 行就考虑拆成列表或分段落。
+- 不要把提示词文档的原文直接粘贴到 README 里。
+
+### 5.4 诚实性（最重要）
+
+- **不要虚构功能**：如果项目还没做某件事，不要在 README 里说"已支持"。
+- **不要夸大能力**：不要写"支持 TB 级数据"、"企业级性能"等超出项目范围的表述。
+- **不要虚构依赖**：不要写项目里没有的库。
+- **不要虚构部署地址**：如果还没有线上 demo，不要写"在线预览"链接。
+- **不要伪造截图**：不要使用别的项目的截图来冒充自己的项目。
+- **不要混淆 mock 和真实 API**：明确说明当前是 mock，不要误导读者。
+
+---
+
+## 六、完成 README 后必须执行的验证
+
+写完 README 之后，按顺序运行以下命令：
+
+```bash
+npm run lint
+npm run test:unit
+npm run build
+```
+
+- `npm run lint` 通过 — 说明代码格式和类型没被改坏
+- `npm run test:unit` 通过 — 说明测试用例仍然有效
+- `npm run build` 通过 — 说明项目可以正常构建
+
+**验证失败的处理：**
+
+- 先看错误信息，理解问题出在哪。
+- 如果是 README 本身的问题（通常不会，因为 README 是纯 markdown），直接修复。
+- 如果是代码的问题，说明你在写 README 的过程中不小心改了代码。回滚代码改动，或者修复它。
+- 修复后重新运行失败的命令。
+
+**额外的质量检查（可选但推荐）：**
+
+1. 在 GitHub 上预览 README 的渲染效果（可以用 VS Code 的 Markdown Preview 或在线的 https://markdownlivepreview.com/）。
+2. 检查所有图片链接是否能正常显示（如果你引用了截图）。
+3. 检查所有代码块的语法高亮是否正确。
+4. 检查中文标点符号是否规范（尤其是 `——`、`：`、`，`、`。`、`？`）。
+5. 确认没有中英文标点混用（例如 "abc,def" 是英文逗号，"abc，def" 是中文逗号；保持一致）。
+
+---
+
+## 七、常见的错误写法（避免踩坑）
+
+### ❌ 错误
+
+```md
+# AetherView — 企业级数据可视化平台
+
+🚀 支持亿级数据实时处理 🚀
+🎨 精美 UI，开箱即用 🎨
+💎 企业级生产系统 💎
+
+## 技术栈
+- WebSocket 实时通信
+- MSW Mock 方案
+- Playwright E2E 测试
+- Docker 容器化部署
+
+## 在线预览
+访问 https://example.com 查看效果！
+```
+
+**问题**：项目里根本没有 WebSocket、MSW、Playwright、Docker，也没有线上 demo。严重误导。
+
+### ✅ 正确（针对 AetherView 当前实际情况）
+
+```md
+# AetherView | 以太视图
+
+基于 Vue 3 + TypeScript + ECharts 的教学型数据可视化大屏项目。
+
+## 技术栈
+- Vue 3.5（Composition API + <script setup>）
+- Vite 8
+- ECharts 6
+- Element Plus 2.14
+- Pinia 3
+- Axios 1.18
+- TypeScript 6
+- Vitest 4
+- ESLint 10 + Prettier 3.8
+- husky 9 + lint-staged 17
+```
+
+---
+
+## 八、一个小的格式模板（开头部分）
+
+如果你不确定开头怎么写，可以参考以下最简模板：
+
+```md
+# AetherView | 以太视图
+
+基于 Vue 3 + TypeScript + ECharts 的教学型数据可视化大屏项目。
+
+## 项目预览
+
+> 项目截图可通过自动化截图命令生成，默认输出到 `docs/screenshots/dashboard-1920x1080.png`。
+
+## 项目简介
+
+AetherView（以太视图）是一个面向前端初学者和数据可视化学习者的教学型项目……
+```
+
+---
+
+## 九、交付检查清单
+
+写完 README 后，请逐项自检：
+
+- [ ] 项目名称使用了 AetherView / 以太视图，没有出现"如意"
+- [ ] 技术栈中的依赖版本号与 package.json 一致
+- [ ] 常用命令与 package.json scripts 一致
+- [ ] 端口号写的是 10001
+- [ ] 没有引用不存在的截图
+- [ ] 页面内容模块与 Dashboard.vue 实际展示的一致
+- [ ] 实时数据模拟的表述符合项目现状（要么说"已实现并说明"，要么说"可按提示词扩展"）
+- [ ] "后续计划"里没有出现已完成的事项
+- [ ] 没有虚构的功能、依赖、部署地址
+- [ ] 语气平实，不夸大
+- [ ] `npm run lint`、`npm run test:unit`、`npm run build` 三个命令全部通过
+
+---
+
+## 十、快速自检 grep
+
+写完后，用以下命令快速确认没有引入旧品牌词：
+
+```bash
+# 在项目根目录执行
+# 检查是否出现"如意"或"Ruyi"字样
+grep -r "如意" src/ docs/ README.md
+grep -r "Ruyi" src/ docs/ README.md --ignore-case
+```
+
+如果返回结果为空（`No matches found` 或没有输出），说明干净。
+如果有匹配，定位到具体行，判断是否合理（例如"如意"可能出现在 `docs/提示词/` 里的提示词文档中专门的注意事项说明里，那是合理的；如果出现在 README 的正文里则需要修改）。

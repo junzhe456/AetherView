@@ -1,19 +1,21 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { createDashboardService } from '@/services/factory'
-import type { SalesData, UserDistributionItem, RegionData, ProjectProgress } from '@/types/chart'
+import type { SalesData, UserDistributionItem, RegionData, ProjectProgress, HubNode } from '@/types/chart'
 import type { RealTimeMetrics } from '@/services/api/types'
 
 export const useDashboardStore = defineStore('dashboard', () => {
   // 状态
   const salesData = ref<SalesData[]>([])
   const userDistribution = ref<UserDistributionItem[]>([])
-  const regionalHeatmap = ref<RegionData[]>([])
+  const hubNodes = ref<HubNode[]>([])
+  const regionalHeatmap = ref<RegionData[]>([]) // 保留兼容
   const projectProgress = ref<ProjectProgress[]>([])
   const realTimeMetrics = ref<RealTimeMetrics | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
   const lastUpdated = ref<Date | null>(null)
+  const realtimeTimer = ref<number | null>(null)
 
   const service = createDashboardService()
 
@@ -34,18 +36,25 @@ export const useDashboardStore = defineStore('dashboard', () => {
 
   // 操作
   async function fetchAllData() {
+    // 推进一帧（如果 service 提供了模拟器）
+    if (typeof service.advanceFrame === 'function') {
+      service.advanceFrame()
+    }
+
     loading.value = true
     error.value = null
     try {
-      const [sales, users, regions, projects, metrics] = await Promise.all([
+      const [sales, users, nodes, regions, projects, metrics] = await Promise.all([
         service.getSalesData({}),
         service.getUserDistribution({}),
+        service.getCyberNodes({}),
         service.getRegionalHeatmap({}),
         service.getProjectProgress({}),
         service.getRealTimeMetrics(),
       ])
       salesData.value = sales
       userDistribution.value = users
+      hubNodes.value = nodes
       regionalHeatmap.value = regions
       projectProgress.value = projects
       realTimeMetrics.value = metrics
@@ -67,9 +76,26 @@ export const useDashboardStore = defineStore('dashboard', () => {
     }
   }
 
+  /** 启动定时刷新（每 2 秒一次） */
+  function startRealtime(intervalMs = 2000) {
+    stopRealtime()
+    realtimeTimer.value = window.setInterval(() => {
+      fetchAllData()
+    }, intervalMs)
+  }
+
+  /** 停止定时刷新 */
+  function stopRealtime() {
+    if (realtimeTimer.value !== null) {
+      clearInterval(realtimeTimer.value)
+      realtimeTimer.value = null
+    }
+  }
+
   return {
     salesData,
     userDistribution,
+    hubNodes,
     regionalHeatmap,
     projectProgress,
     realTimeMetrics,
@@ -81,5 +107,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     avgProgress,
     fetchAllData,
     refreshMetrics,
+    startRealtime,
+    stopRealtime,
   }
 })

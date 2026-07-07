@@ -1,4 +1,4 @@
-// SCSS Mixins
+// SCSS Mixins —— 赛博霓虹版
 
 // 响应式断点
 @mixin mobile {
@@ -19,43 +19,63 @@
   }
 }
 
-// 卡片悬停效果
-@mixin card-hover {
-  transition: all var(--transition-medium);
-  &:hover {
-    border-color: var(--primary-light);
-    box-shadow: var(--shadow-heavy);
-    transform: translateY(-4px);
-  }
-}
-
-// 渐变边框
-@mixin gradient-border($color1, $color2) {
-  border: 1px solid transparent;
-  background-clip: padding-box;
+/* HUD 风格霓虹边框：左上/右下的角标 + 细紫青色描边 */
+@mixin cyber-border($color: #a78bfa) {
+  border: 1px solid rgba(167, 139, 250, 0.28);
   position: relative;
-  &::before {
+  overflow: hidden;
+
+  &::before,
+  &::after {
     content: '';
     position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(135deg, $color1, $color2);
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask-composite: exclude;
+    width: 14px;
+    height: 14px;
     pointer-events: none;
+  }
+  &::before {
+    top: -1px;
+    left: -1px;
+    border-top: 2px solid $color;
+    border-left: 2px solid $color;
+  }
+  &::after {
+    bottom: -1px;
+    right: -1px;
+    border-bottom: 2px solid rgba(34, 211, 238, 0.9);
+    border-right: 2px solid rgba(34, 211, 238, 0.9);
   }
 }
 
-// 文字渐变
-@mixin text-gradient($color1, $color2) {
-  background: linear-gradient(90deg, $color1, $color2);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+/* 卡片悬停时的霓虹上浮 */
+@mixin cyber-hover {
+  transition: transform 0.24s ease, box-shadow 0.24s ease,
+    border-color 0.24s ease;
+  &:hover {
+    border-color: rgba(167, 139, 250, 0.6) !important;
+    box-shadow: 0 0 12px rgba(167, 139, 250, 0.42), 0 8px 32px rgba(0, 0, 0, 0.55);
+    transform: translateY(-2px);
+  }
 }
 
-// 卡片入场动画
+/* 霓虹文字（用于数字/强调标题） */
+@mixin neon-text($color: #a78bfa) {
+  color: $color;
+  text-shadow: 0 0 6px rgba($color, 0.45), 0 0 18px rgba($color, 0.15);
+}
+
+/* 在线脉冲小圆点 */
+@keyframes cyber-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(167,139,250,0.7); }
+  70%  { box-shadow: 0 0 0 10px rgba(167,139,250,0); }
+  100% { box-shadow: 0 0 0 0 rgba(167,139,250,0); }
+}
+@mixin cyber-pulse($color: #a78bfa) {
+  animation: cyber-pulse 1.6s ease-out infinite;
+  background: $color;
+}
+
+/* 保留原卡片入场动画 */
 @mixin card-enter-animation($delay: 0s) {
   opacity: 0;
   transform: translateY(20px);
@@ -74,14 +94,50 @@
   }
 }
 
-// 数字滚动动画
-@keyframes numberPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.05); }
+/* 卡片悬停效果（保留原接口，基于赛博色板） */
+@mixin card-hover {
+  transition: all 0.24s ease;
+  &:hover {
+    border-color: rgba(167, 139, 250, 0.6);
+    box-shadow: 0 0 14px rgba(167, 139, 250, 0.35), 0 8px 24px rgba(0, 0, 0, 0.55);
+    transform: translateY(-2px);
+  }
 }
 
-// 脉冲动画
+/* 渐变边框（保留原接口） */
+@mixin gradient-border($color1, $color2) {
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, $color1, $color2);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+/* 文字渐变（保留原接口） */
+@mixin text-gradient($color1, $color2) {
+  background: linear-gradient(90deg, $color1, $color2);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* 数字滚动动画（保留原接口） */
+@keyframes numberPulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.05); }
+}
+
+/* 脉冲动画（保留原接口） */
 @keyframes pulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  50%      { opacity: 0.5; }
 }

@@ -23,11 +23,28 @@ export interface UserDistributionItem {
   value: number
 }
 
-/** 地区热度数据 */
+/** 地区热度数据（保留兼容，推荐迁移到 HubNode） */
 export interface RegionData {
   name: string
   value: number
 }
+
+/** 以太数据中枢：节点状态 */
+export type CyberStatus = 'good' | 'warning' | 'danger' | 'critical'
+
+/** 枢纽节点：抽象坐标 [0..100, 0..100]，与地理位置无关 */
+export interface HubNode {
+  id: string
+  name: string
+  value: number
+  coord: [number, number]
+  status: CyberStatus
+  description: string
+  category?: string
+}
+
+/** graph 布局备选别名 */
+export type TopologyNode = HubNode
 
 /** 项目进度数据 */
 export interface ProjectProgress {

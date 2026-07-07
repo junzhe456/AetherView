@@ -1,4 +1,4 @@
-/* 全局样式 */
+/* 全局样式 - 赛博霓虹 */
 @use "./variables.scss";
 
 * {
@@ -7,27 +7,69 @@
   box-sizing: border-box;
 }
 
+html, body, #app {
+  height: 100%;
+  width: 100%;
+}
+
 html {
   font-size: 16px;
-  scroll-behavior: smooth;
 }
 
 body {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei',
+    'HarmonyOS Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, 'Helvetica Neue', Arial, sans-serif;
   background-color: var(--bg-primary);
   color: var(--text-primary);
   line-height: 1.6;
-  overflow-x: hidden;
-  transition: background-color var(--transition-medium), color var(--transition-medium);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 #app {
   min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
+  /* 多层赛博背景：径向辉光紫 + 青 + 深紫底 */
+  background:
+    radial-gradient(1200px 700px at 12% -10%, rgba(167,139,250,0.14), transparent 60%),
+    radial-gradient(1000px 600px at 88% 110%, rgba(34,211,238,0.12), transparent 60%),
+    linear-gradient(180deg, var(--bg-sky-900) 0%, var(--bg-primary) 100%);
+  position: relative;
 }
 
-/* 滚动条样式 */
+/* 细网格（科技感 - 通过 radial mask 柔化边缘） */
+#app::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(124,58,237,0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34,211,238,0.05) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px;
+  mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.9), rgba(0,0,0,0.25) 70%, transparent 95%);
+  -webkit-mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.9), rgba(0,0,0,0.25) 70%, transparent 95%);
+}
+
+/* 扫描线（非常弱） */
+#app::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255,255,255,0.015) 0 1px,
+    transparent 1px 3px
+  );
+  mix-blend-mode: overlay;
+}
+
+/* 滚动条 */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -39,12 +81,8 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--primary-color);
+  background: linear-gradient(180deg, var(--neon-purple-2), var(--neon-cyan-2));
   border-radius: var(--radius-md);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--primary-dark);
 }
 
 /* 工具类 */
@@ -70,7 +108,7 @@ body {
   transform: translateY(-4px);
 }
 
-/* 响应式工具类 */
+/* 响应式容器 */
 .container {
   width: 100%;
   max-width: 1600px;
@@ -84,7 +122,7 @@ body {
   }
 }
 
-/* 动画类 */
+/* 通用动画类 */
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity var(--transition-medium);

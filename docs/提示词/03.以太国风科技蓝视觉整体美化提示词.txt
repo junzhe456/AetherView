@@ -1,0 +1,656 @@
+# AetherView / 以太视图数据大屏 — 视觉整体美化（以太国风科技蓝）提示词
+
+> 适用场景：当前 [src/views/Dashboard.vue](file:///F:/USTB/生产实习/AetherView/src/views/Dashboard.vue) 已经是一个可运行的数据大屏（销售额趋势、用户分布、地区热度、实时监控仪表盘、项目进度）。本提示词用于
+> 把它的 **整体视觉风格统一升级为「以太国风科技蓝」**，**把中心区域从「地图态势」改成「以太数据中枢」**，并把相关的地图依赖、地图数据、地图代码一并清理。
+>
+> 本提示词面向「执行本项目改造的开发者 / 交给 AI 的完整任务指令」。
+
+---
+
+## 0. 目标与原则
+
+- **视觉目标：** 深蓝夜空 / 墨蓝 / 青蓝湖蓝 / 冰蓝为主高光，玉青与鎏金为克制点缀，局部出现淡山峦 / 云纹 / 水波纹等国风元素，整体是「科技大屏 + 淡国风」而非纯古风海报。
+- **数据目标：** 中心区域由原来的「中国地图热度」改为「以太数据中枢」——中心是一个发光/脉冲的枢纽节点，周围环绕 6-8 个业务节点（课程学习、项目实战、资料下载、问答互动、教师端、学员端、数据服务、告警中心），通过动态流光连线表达业务数据流向。
+- **代码目标：** 移除所有与地图有关的依赖（`registerMap`、`MapChart`、`GeoComponent`、`china` map 等），不引入任何 GeoJSON 或外部地图服务；保持 TypeScript 正确，保持 ECharts resize；保持页面无滚动条。
+
+**必须遵守的约束（请逐条核对，不要绕过）：**
+
+1. 不能使用地图数据（包括 `echarts` 的 `type: 'map'`、`registerMap`、`china` map、第三方地图 GeoJSON）。
+2. 不能引入 `china-map-geojson`、`echarts-extension-geo3d`、`datav.aliyun.com/areas_v3/*` 等地图相关依赖。
+3. 中心图必须继续使用 ECharts 实现（`effectScatter` / `lines` / `scatter` 组合，或使用 `graph`）。
+4. 不能破坏现有项目结构；本项目命名规则与目录结构见下「第 1 节」。
+5. 保持 TypeScript 类型正确，`npm run lint`、`npm run test`、`npm run build` 必须全部通过。
+6. 保持 16:9 数据大屏布局，**页面不能出现滚动条**（body `overflow: hidden`，或合理设置容器高度）。
+7. 不要使用 `git reset --hard` / `git checkout -- .` 等破坏性命令。
+8. 如发现有未提交的改动，先阅读再决定是否合并；不要随便回滚用户已有工作。
+
+---
+
+## 1. 本项目文件与目录映射（执行前请先对照一遍）
+
+> 你正在操作的项目路径：`F:\USTB\生产实习\AetherView`。
+
+| 提示词中提到的「目标」文件 | 本项目实际路径 | 说明 |
+| --- | --- | --- |
+| `src/views/DashboardView.vue` | [src/views/Dashboard.vue](file:///F:/USTB/生产实习/AetherView/src/views/Dashboard.vue) | 主大屏视图（组件、图表配置、布局都在这里） |
+| `src/charts/MapOverviewChart.vue` → **DataHubChart.vue** | 不独立成文件；直接在 `Dashboard.vue` 内增加 `hubChartOption` | 也可以新增 `src/components/charts/DataHubChart.vue`，不强制 |
+| `src/mocks/dashboardMock.ts` | [src/services/mock/dashboard.mock.ts](file:///F:/USTB/生产实习/AetherView/src/services/mock/dashboard.mock.ts) | 把 `regionalHeatmap` 改为 `hubNodes` |
+| `src/types/dashboard.ts` | [src/types/chart.d.ts](file:///F:/USTB/生产实习/AetherView/src/types/chart.d.ts) | 新增 `HubNode` / `TopologyNode` 类型；删除 MapNode 相关残留（如存在） |
+| `src/components/BasePanel.vue` | 使用 Element Plus `el-card` + `.dashboard-card` 样式 | 在 `Dashboard.vue` 的 `<style scoped lang="scss">` 里增强 `.dashboard-card` 样式；或新增 `src/components/common/BasePanel.vue` 再替换 |
+| `src/components/ScreenHeader.vue` | [src/views/Dashboard.vue](file:///F:/USTB/生产实习/AetherView/src/views/Dashboard.vue) 中的 `<header class="dashboard-header">` | 可以保持内嵌；若要复用再抽组件 |
+| `src/components/MetricCard.vue` | [src/components/widgets/StatCard.vue](file:///F:/USTB/生产实习/AetherView/src/components/widgets/StatCard.vue) | 数字/发光/趋势视觉升级 |
+| `src/app/styles.css` | [src/assets/styles/variables.scss](file:///F:/USTB/生产实习/AetherView/src/assets/styles/variables.scss) + [index.scss](file:///F:/USTB/生产实习/AetherView/src/assets/styles/index.scss) + [mixins.scss](file:///F:/USTB/生产实习/AetherView/src/assets/styles/mixins.scss) | 在这里统一调整主题变量、背景、网格、动画 |
+| `stores/dashboard.ts` | [src/stores/dashboard.ts](file:///F:/USTB/生产实习/AetherView/src/stores/dashboard.ts) | 把 `regionalHeatmap` 改为 `hubNodes` |
+| `echarts-plugin` | [src/plugins/echarts.ts](file:///F:/USTB/生产实习/AetherView/src/plugins/echarts.ts) | 移除 `registerMap`、`MapChart`、`GeoComponent`，并删除 `loadChinaMap` 函数 |
+| `utils/constants.ts` | [src/utils/constants.ts](file:///F:/USTB/生产实习/AetherView/src/utils/constants.ts) | 颜色调色板统一为「以太国风科技蓝」 |
+
+### 1.1 操作前必做的目录核对
+
+打开 `F:\USTB\生产实习\AetherView`，逐项确认并在修改期间保持以下目录结构不要被破坏：
+
+```
+src/
+├── __tests__/App.spec.ts
+├── assets/styles/
+│   ├── index.scss
+│   ├── variables.scss
+│   └── mixins.scss
+├── components/
+│   ├── charts/BaseChart.vue
+│   ├── common/{EmptyState,ErrorBoundary,Loading}.vue
+│   └── widgets/StatCard.vue
+├── composables/{useResize,useTheme}.ts
+├── plugins/{echarts,element-plus,logger}.ts
+├── router/index.ts
+├── services/
+│   ├── api/dashboard.ts
+│   ├── api/types/index.ts
+│   ├── factory.ts
+│   ├── http/{axios.ts,index.ts}
+│   └── mock/dashboard.mock.ts
+├── stores/{counter,dashboard,index}.ts
+├── types/{api,chart,element-plus,global}.d.ts
+├── utils/{constants,formatters}.ts
+├── views/Dashboard.vue
+├── App.vue
+└── main.ts
+```
+
+---
+
+## 2. 移除地图相关依赖与代码（必须干净）
+
+### 2.1 `src/plugins/echarts.ts` — 移除地图注册与地图相关组件
+
+把当前文件里的
+
+- `MapChart`
+- `GeoComponent`
+- `registerMap`
+- `chinaMapRegistered`
+- `loadChinaMap()`
+- `install()` 中对 `loadChinaMap()` 的调用
+
+全部删除。保留 `CanvasRenderer`、`line` / `bar` / `pie` / `scatter` / `gauge` / `radar` / `sankey`、`TitleComponent` / `TooltipComponent` / `LegendComponent` / `GridComponent` / `DatasetComponent` / `ToolboxComponent` / `VisualMapComponent` / `AriaComponent` 等其余部分。
+
+目标效果：该文件只存在「在浏览器里 `use(...)` 注册 ECharts 组件 + 全局注册 `v-chart` 组件」两件事。
+
+### 2.2 `src/types/chart.d.ts` — 增加枢纽节点类型
+
+在文件底部追加：
+
+```ts
+/** 枢纽（中心图）业务节点 — 用于替换原来的地区/地图热度数据 */
+export type HubStatus = 'good' | 'warning' | 'danger'
+
+export interface HubNode {
+  id: string
+  name: string
+  value: number                  // 活跃度 / 数值（决定节点大小）
+  coord: [number, number]        // 抽象坐标 [0..100, 0..100]
+  status: HubStatus
+  description: string
+}
+
+/** 同类型别名，方便区分 "拓扑图" 的场景语义 */
+export type TopologyNode = HubNode
+```
+
+如果文件里出现过 `MapNode` / `RegionNode` 等残留命名（目前可能不存在，但若被之前代码留下过），统一重命名为 `HubNode`。
+
+### 2.3 `src/services/mock/dashboard.mock.ts` — 把地图数据替换为枢纽节点数据
+
+删除（或注释，但建议删除）`getRegionalHeatmap` 的返回结果中出现的 `北京/上海/广东/浙江/...` 等带省名的数据，替换为 8 个业务节点数据：
+
+```ts
+async getHubNodes(): Promise<HubNode[]> {
+  await this.delay()
+  return [
+    { id: 'course',      name: '课程学习',  value: 92, coord: [50, 18], status: 'good',    description: '课程访问与学习进度保持高活跃' },
+    { id: 'project',     name: '项目实战',  value: 86, coord: [78, 30], status: 'good',    description: '实战任务提交量稳定增长' },
+    { id: 'download',    name: '资料下载',  value: 74, coord: [90, 55], status: 'warning', description: '资料下载峰值逼近磁盘配额' },
+    { id: 'qa',          name: '问答互动',  value: 81, coord: [78, 80], status: 'good',    description: '当日提问与回答量环比上升' },
+    { id: 'teacher',     name: '教师端',    value: 66, coord: [50, 92], status: 'warning', description: '教师端访问人数略低于平均' },
+    { id: 'student',     name: '学员端',    value: 88, coord: [22, 80], status: 'good',    description: '学员端在线峰值稳定' },
+    { id: 'data',        name: '数据服务',  value: 79, coord: [10, 55], status: 'good',    description: '数据接口响应 P95 < 200ms' },
+    { id: 'alert',       name: '告警中心',  value: 55, coord: [22, 30], status: 'danger',  description: '近 10 分钟存在未处理告警' },
+  ]
+}
+
+private delay(ms = 300): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+```
+
+同时把 `getRegionalHeatmap` 方法**移除**（或保留空壳但在 store 层不再调用它），因为 Dashboard 不再需要地图数据。
+
+### 2.4 `src/services/api/dashboard.ts` — 同步接口契约
+
+把 `getRegionalHeatmap` 的方法签名删除或重命名为 `getHubNodes`:
+
+```ts
+getHubNodes(params?: RegionParams): Promise<HubNode[]>
+```
+
+### 2.5 `src/stores/dashboard.ts` — 替换状态字段
+
+- 删除 `regionalHeatmap` ref / getter（或至少删除对 `store.fetchAllData` 中 `await service.getRegionalHeatmap(...)` 的调用）
+- 新增 `hubNodes: HubNode[]`
+- 在 `fetchAllData` 中改为 `service.getHubNodes()` 并把结果赋给 `hubNodes`
+
+注意保持 `fetchAllData` 的 Promise.all 写法不变，只是把地图相关那条换成 hub 相关那条。
+
+### 2.6 `src/views/Dashboard.vue` — 用中心枢纽图替换地图图
+
+1. 删除 `mapChartOption` 的整个 `computed<EChartsOption>`（第 295-329 行附近）。
+2. 把标题从「地区热度」改为「以太数据中枢」：在第 119 行附近把 `<span class="card-title">地区热度</span>` 改为 `<span class="card-title">以太数据中枢</span>`，并把左边 `MapLocation` 图标换成其它图标（例如 `DataLine` / `Histogram` / 或其他 `@element-plus/icons-vue` 里合适的图标），图标颜色保持 `var(--warning-color)` 或改成更国风的玉青色 `var(--jade-color)`（见第 4 节变量）。
+3. 把传给 `BaseChart` 的 `:option` 从 `mapChartOption` 改成 `hubChartOption`。
+4. `hubChartOption` 的实现细节见「第 3 节」。
+
+---
+
+## 3. 中心枢纽图 — `hubChartOption`（以太数据中枢）实现说明
+
+> 技术方案：**`cartesian2d` + `effectScatter`（节点）+ `lines`（数据流）+ 一个主中心 `scatter`（发光枢纽）**。
+> 坐标系统：x 轴 / y 轴 `type: 'value'`，`min: 0, max: 100`，坐标轴隐藏；中心节点固定在 `[50, 50]`。
+
+### 3.1 颜色映射
+
+```ts
+status -> color
+good    -> #22d3ee  (冰蓝/玉青)
+warning -> #f59e0b  (琥珀/鎏金)
+danger  -> #ef4444  (警示红)
+```
+
+其中中心枢纽节点使用一个「青蓝 → 玉青 → 鎏金」的径向发光 `itemStyle.shadowColor`，让它视觉上明显区别于周围节点。
+
+### 3.2 `hubChartOption` 骨架
+
+```ts
+const hubChartOption = computed<EChartsOption>(() => {
+  const nodes = store.hubNodes          // 业务节点（8 个）
+  const center: [number, number] = [50, 50]
+
+  // 业务节点（effectScatter，带涟漪动画）
+  const scatterSeries = nodes.map((n, i) => ({
+    name: n.name,
+    type: 'effectScatter' as const,
+    coordinateSystem: 'cartesian2d' as const,
+    symbolSize: 14 + Math.max(0, n.value - 40) * 0.15,   // 节点大小随 value 变化
+    data: [{ value: [...n.coord, n.value], id: n.id }],
+    rippleEffect: { brushType: 'stroke' as const, scale: 3, period: 4 },
+    itemStyle: {
+      color: statusToColor(n.status),
+      shadowBlur: 12,
+      shadowColor: statusToColor(n.status),
+      opacity: 0.95,
+    },
+    label: {
+      show: true,
+      position: 'top',
+      formatter: n.name,
+      color: '#cbd5e1',
+      fontSize: 11,
+    },
+    emphasis: { scale: 1.4 },
+    animationDuration: 800 + i * 120,       // 错落入场
+  }))
+
+  // 中心枢纽（大 scatter，多层发光）
+  const centerSeries = {
+    name: '以太数据中枢',
+    type: 'scatter',
+    coordinateSystem: 'cartesian2d',
+    symbolSize: 62,
+    data: [{ value: [...center, 100] }],
+    itemStyle: {
+      color: {
+        type: 'radial',
+        x: 0.5, y: 0.5, r: 0.7,
+        colorStops: [
+          { offset: 0,    color: '#e0f2fe' },     // 冰白
+          { offset: 0.45, color: '#38bdf8' },     // 青蓝
+          { offset: 0.85, color: '#0ea5e9' },     // 湖蓝
+          { offset: 1,    color: '#1e40af' },     // 墨蓝（外晕）
+        ],
+      },
+      shadowBlur: 40,
+      shadowColor: 'rgba(56,189,248,0.9)',
+    },
+    label: {
+      show: true,
+      position: 'inside',
+      formatter: '以太数据\n中枢',
+      color: '#f0f9ff',
+      fontSize: 13,
+      fontWeight: 700,
+      lineHeight: 18,
+      align: 'center',
+    },
+    emphasis: { scale: 1.08 },
+  }
+
+  // 数据流线（从中心到节点）
+  const lineSeries = nodes.map((n, i) => ({
+    name: `${n.name}-link`,
+    type: 'lines' as const,
+    coordinateSystem: 'cartesian2d' as const,
+    effect: {
+      show: true,
+      period: 5 + (i % 3),
+      trailLength: 0.3,
+      symbol: 'arrow',
+      symbolSize: 6,
+      color: 'rgba(186,230,253,0.95)',
+    },
+    lineStyle: {
+      color: statusToColor(n.status),
+      width: 1.4,
+      opacity: 0.75,
+      curveness: 0.35,               // 略微弯曲，带流线感
+    },
+    data: [{ coords: [center, n.coord] }],
+    silent: true,
+  }))
+
+  // 背景装饰（可选，非常弱的环形与山水纹）：用 3 个 scatter series 作为辅助同心圆
+  const ringSeries = [
+    { type: 'scatter' as const, coordinateSystem: 'cartesian2d' as const, symbolSize: 240, data: [{ value: [...center] }], itemStyle: { color: 'transparent', borderColor: 'rgba(56,189,248,0.20)', borderWidth: 1 }, silent: true },
+    { type: 'scatter' as const, coordinateSystem: 'cartesian2d' as const, symbolSize: 360, data: [{ value: [...center] }], itemStyle: { color: 'transparent', borderColor: 'rgba(56,189,248,0.10)', borderWidth: 1, borderType: 'dashed' }, silent: true },
+    { type: 'scatter' as const, coordinateSystem: 'cartesian2d' as const, symbolSize: 480, data: [{ value: [...center] }], itemStyle: { color: 'transparent', borderColor: 'rgba(16,185,129,0.06)', borderWidth: 1, borderType: 'dashed' }, silent: true },
+  ]
+
+  return {
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: 'rgba(15,23,42,0.92)',
+      borderColor: 'rgba(56,189,248,0.5)',
+      textStyle: { color: '#e2e8f0', fontSize: 12 },
+      formatter: (params: any) => {
+        if (!params?.data) return ''
+        // 中心节点
+        if (params.seriesName === '以太数据中枢') {
+          return `<b>以太数据中枢</b><br/>驱动 ${nodes.length} 个业务节点`
+        }
+        const node = nodes.find((n) => n.name === params.seriesName)
+        if (!node) return ''
+        return `<b>${node.name}</b><br/>活跃度：${node.value}<br/>状态：${statusToLabel(node.status)}<br/><span style="color:#94a3b8">${node.description}</span>`
+      },
+    },
+    xAxis: { type: 'value', min: 0, max: 100, show: false },
+    yAxis: { type: 'value', min: 0, max: 100, show: false, inverse: true },   // 让 coord y=18 在上方
+    grid: { left: 0, right: 0, top: 0, bottom: 0 },
+    series: [
+      ...ringSeries,
+      ...lineSeries,
+      ...scatterSeries,
+      centerSeries,
+    ],
+  }
+})
+
+// 辅助函数（同文件内可定义）
+function statusToColor(status: HubStatus): string {
+  if (status === 'good') return '#22d3ee'
+  if (status === 'warning') return '#f59e0b'
+  return '#ef4444'
+}
+function statusToLabel(status: HubStatus): string {
+  if (status === 'good') return '正常'
+  if (status === 'warning') return '注意'
+  return '告警'
+}
+```
+
+### 3.3 布局注意
+
+- `inverse: true`：让 `coord[1]` 小的节点（如课程学习 18）在容器上方；
+- `grid: { left:0, right:0, top:0, bottom:0 }`：让整张图填满卡片可用区域（`.dashboard-card :deep(.el-card__body) { height: 300px }` 或更大）；
+- 中心枢纽的 size 应显著大于业务节点；业务节点大小随 value 变化；
+- `effectScatter` 的涟漪与 `lines.effect` 的箭头动画，让整张图呈现「中心驱动 / 数据流动」的动态感。
+
+### 3.4 「可选」做法：用 `graph` 布局
+
+如果你认为 `cartesian2d + effectScatter + lines` 的视觉不够「拓扑」，也可以改用 `type: 'graph'`，但：
+
+- `layout: 'none'`，坐标沿用上面 `coord: [x, y]`；
+- 中心 node `x: 50, y: 50`，业务节点环形分布；
+- `links` 的 source 是中心 node、target 是业务 node；
+- `edgeSymbol: ['none', 'arrow']`，`lineStyle.color` 用半透明青蓝或玉青；
+- `emphasis.focus: 'adjacency'` 实现邻接高亮；
+- 整体必须仍然「像科技大屏而不是关系图」，建议保持上面的 effectScatter 方案以降低风险。
+
+---
+
+## 4. 以太国风科技蓝色板（CSS 变量 / ECharts 统一色）
+
+> 在 `src/assets/styles/variables.scss` 中**重写或追加**以下变量。原有的 `--primary-color` 等也要同步调整数值。
+
+```scss
+// —— 背景层：深蓝夜空 / 墨蓝 ——
+--bg-sky-900:    #020617;        // 深空（最底层）
+--bg-primary:    #0b1220;        // 墨蓝夜（页面主背景）
+--bg-secondary:  #111c33;        // 深蓝（面板/卡片）
+--bg-tertiary:   #162244;        // 深水蓝（悬浮/卡片内）
+
+// —— 高光层：青蓝 / 湖蓝 / 冰蓝 ——
+--primary-color:   #22d3ee;      // 湖青蓝主色（原名 tech-cyan）
+--primary-light:   #7dd3fc;
+--primary-dark:    #0ea5e9;
+--ice-color:       #a5f3fc;      // 冰蓝
+
+// —— 国风点缀：玉青 / 鎏金 / 朱砂（仅小面积使用） ——
+--jade-color:      #10b981;      // 玉青（green-500）
+--jade-light:      #6ee7b7;
+--gold-color:      #d4a15a;      // 鎏金（muted gold，不要太亮）
+--gold-light:      #f5de9a;
+--cinnabar-color:  #ef4444;      // 朱砂/警示，保留但小面积
+
+// —— 语义色（成功/警告/错误/信息） ——
+--success-color:   #34d399;
+--warning-color:   #f59e0b;
+--error-color:     #ef4444;
+--info-color:      #22d3ee;
+
+// —— 文字 ——
+--text-primary:    #e2e8f0;      // slate-200
+--text-secondary:  #94a3b8;      // slate-400
+--text-tertiary:   #64748b;      // slate-500
+
+// —— 边框 / 发光 ——
+--border-color:    rgba(125,211,252,0.22);  // 青蓝光边
+--border-light:    rgba(148,163,184,0.35);
+--glow-primary:    0 0 12px rgba(34,211,238,0.35);
+--glow-gold:       0 0 12px rgba(212,161,90,0.30);
+
+// —— 阴影 / 圆角 / 间距 / 过渡（保留原值即可） ——
+--radius-sm: 4px;  --radius-md: 8px;  --radius-lg: 12px;  --radius-xl: 16px;
+--space-xs: 4px;   --space-sm: 8px;   --space-md: 16px;    --space-lg: 24px;
+--transition-fast: 0.15s ease;
+--transition-medium: 0.3s ease;
+```
+
+### 4.1 `index.scss` — 全局背景（科技网格 + 淡山峦）
+
+给 `body` / `#app` / `.dashboard` 增加一个**多层背景**（纯 CSS，不用图片）：
+
+```scss
+.dashboard {
+  // 保留原有 min-height/flex，覆盖背景：
+  background:
+    radial-gradient(1200px 700px at 15% -10%, rgba(34,211,238,0.08), transparent 60%),
+    radial-gradient(1000px 600px at 85% 110%, rgba(16,185,129,0.06), transparent 60%),
+    linear-gradient(180deg, var(--bg-sky-900) 0%, var(--bg-primary) 100%);
+  position: relative;
+}
+
+// 科技网格（SVG data-uri，小面积即可）：
+.dashboard::before {
+  content: "";
+  position: absolute; inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(125,211,252,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125,211,252,0.05) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px;
+  mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.9), rgba(0,0,0,0.25) 70%, transparent 90%);
+  -webkit-mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.9), rgba(0,0,0,0.25) 70%, transparent 90%);
+}
+
+// 淡山峦（底部一条柔和的淡山水）：
+.dashboard::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: 0; height: 260px;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 100% at 25% 140%, rgba(34,211,238,0.10), transparent 60%),
+    radial-gradient(60% 100% at 75% 130%, rgba(16,185,129,0.08), transparent 60%);
+  mix-blend-mode: screen;
+}
+```
+
+同时在 `body` 上追加 `overflow: hidden;`，并把 `#app` 的 `min-height: 100vh` 改成 `height: 100vh`，保证没有滚动条。
+
+### 4.2 `mixins.scss` — 增加国风科技相关的 mixin（可选但推荐）
+
+- `@mixin glow-border($color: $primary-color)`：实现一个带青蓝发光边框的卡片（`.dashboard-card` 使用）。
+- `@mixin hud-title`：`.dashboard-header` 标题样式（字体字重/字间距，轻微发光）。
+- `@mixin ink-separator`：面板标题下方一条细线（从细到粗再到细），模拟卷轴/窗棂感。
+
+---
+
+## 5. `.dashboard-card` 面板视觉升级（替换「BasePanel」）
+
+在 [src/views/Dashboard.vue](file:///F:/USTB/生产实习/AetherView/src/views/Dashboard.vue) 的 `<style scoped lang="scss">` 中升级 `.dashboard-card`：
+
+```scss
+.dashboard-card {
+  // 基础
+  background: linear-gradient(180deg, rgba(17,28,51,0.9) 0%, rgba(22,34,68,0.9) 100%) !important;
+  border: 1px solid rgba(125,211,252,0.22) !important;
+  border-radius: var(--radius-md) !important;
+  position: relative;
+  overflow: hidden;
+
+  // 发光：左右上角两条青蓝光边 + 右下鎏金小角（非常克制）
+  &::before {
+    content: "";
+    position: absolute; top: 0; left: 0; width: 24px; height: 2px;
+    background: linear-gradient(90deg, var(--primary-color), transparent);
+    pointer-events: none;
+  }
+  &::after {
+    content: "";
+    position: absolute; bottom: 0; right: 0; width: 24px; height: 2px;
+    background: linear-gradient(270deg, var(--gold-color), transparent);
+    pointer-events: none;
+    opacity: 0.7;
+  }
+
+  // 悬停：青蓝发光感增强
+  transition: transform var(--transition-medium), box-shadow var(--transition-medium), border-color var(--transition-medium);
+  &:hover {
+    border-color: rgba(125,211,252,0.55) !important;
+    box-shadow: var(--glow-primary), 0 8px 32px rgba(0,0,0,0.35);
+    transform: translateY(-2px);
+  }
+
+  :deep(.el-card__header) {
+    background: linear-gradient(90deg, rgba(22,34,68,1), rgba(17,28,51,1));
+    border-bottom: 1px solid rgba(125,211,252,0.18);
+    padding: 10px 16px;
+  }
+
+  :deep(.el-card__body) {
+    padding: 12px 16px;
+    height: 300px;                  // 从 280 略放大，适配中心图
+  }
+
+  .card-header {
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: 1px;
+    }
+    .card-badge {
+      // 保留现有 badge；补充文字颜色与发光
+      font-size: 0.72rem;
+      padding: 2px 10px;
+      border-radius: 12px;
+      background: rgba(34,211,238,0.10);
+      color: var(--primary-light);
+      border: 1px solid rgba(34,211,238,0.35);
+      &.live {
+        background: rgba(239,68,68,0.10);
+        color: #fecaca;
+        border-color: rgba(239,68,68,0.45);
+        animation: pulse 1.5s infinite;
+      }
+    }
+  }
+}
+```
+
+同时把 `.dashboard-card` 上原有的 `@include card-hover` 去掉/合并到这里的 hover 里，避免重复定义。
+
+---
+
+## 6. `ScreenHeader` / 页面头部视觉升级
+
+在 `Dashboard.vue` 的 `.dashboard-header` 中做这些事：
+
+1. 背景改为 `linear-gradient(180deg, rgba(17,28,51,1), rgba(11,18,32,0.6))`；
+2. 底部增加一条「流光分隔线」：一条从左到右由透明→青蓝→鎏金→透明的 1px 横线（可以用 `border-image: linear-gradient(...)` 或用 `::after` 伪元素覆盖在底部）。
+3. 主标题文字：`AetherView / 以太视图数据大屏`（当前是 `AetherView 以太视图`，按项目新命名调整即可），字体加粗，加青蓝发光 `text-shadow: 0 0 10px rgba(34,211,238,0.35)`；下方副标题改为中文并克制：`实时数据可视化大屏 · 教学版`。
+4. 右上角时间卡片：保持单卡片，数字用更大字号、青蓝发光、并在右上角加一个 4px 呼吸的小圆点（pulse）表示「在线」。
+
+---
+
+## 7. `StatCard.vue`（指标卡片）视觉升级
+
+1. 卡片背景与 `.dashboard-card` 保持一致（深蓝+细青蓝边）；
+2. 数字 `font-size: 1.6rem → 2.0rem`，颜色改为 `var(--primary-light)`，并加轻微发光 `text-shadow: 0 0 8px rgba(34,211,238,0.25)`；
+3. 左侧图标：改用玉青 `var(--jade-color)` 或 鎏金 `var(--gold-color)`（但要**小面积点缀**）；
+4. 增长/下降数字：`success → var(--jade-color)`，`warning/danger → var(--gold-color)/var(--error-color)`；
+5. 保持响应式；不要改动它在 `.stat-cards-row` 中的网格摆放。
+
+---
+
+## 8. 其他 ECharts 图表色板统一（销售/用户/仪表盘/项目进度）
+
+在 `src/utils/constants.ts`（或在 `Dashboard.vue` 顶部定义），把 ECharts 配置里用到的颜色全部映射到「以太国风科技蓝」调色板：
+
+```ts
+// 建议的统一调色板
+export const ECHARTS_PALETTE = {
+  techCyan:   '#22d3ee',
+  skyLight:   '#7dd3fc',
+  jade:       '#10b981',
+  jadeLight:  '#6ee7b7',
+  gold:       '#d4a15a',
+  goldLight:  '#f5de9a',
+  purpleSoft: '#a78bfa',
+  warnOrange: '#f59e0b',
+  dangerRed:  '#ef4444',
+  textMain:   '#e2e8f0',
+  textMuted:  '#94a3b8',
+  border:     'rgba(125,211,252,0.22)',
+  bgPanel:    'rgba(15,23,42,0.92)',
+} as const
+```
+
+各图表的改造要点（在 `Dashboard.vue` 的对应 `computed` 里一一替换）：
+
+| 图表 | 改造要点 |
+| --- | --- |
+| `salesChartOption`（双线折线 + 面积） | 线上用 `techCyan`（冰蓝）、线下用 `jade`（玉青）；面积用非常低 alpha 的同色渐变；tooltip / legend / axis 改成深蓝 + 青蓝文字；y 轴分割线改用 `rgba(125,211,252,0.12)`。 |
+| `userChartOption`（饼图 / 环形） | 改为环形（`radius: ['55%', '78%']`），颜色使用 `[techCyan, jade, gold, purpleSoft, skyLight]` 循环；label 颜色使用 `textMuted`；tooltip 背景与其他图表一致。 |
+| `gaugeChartOption`（双仪表盘） | 轴刻度/文字改 `textMuted`；axisLine 颜色分区改为 `techCyan`/`gold`/`dangerRed`；detail/formatter 改青蓝色发光；去掉原图的纯「CPU/内存」字样的硬编码，直接写中文或保持英文都可。 |
+| `progressChartOption`（横向条形） | 按 `status` 渲染颜色（good=jade, warning=gold, danger=dangerRed）；右侧百分比数字改 `textMuted`；去掉 y 轴多余线条。 |
+| `hubChartOption`（中心枢纽） | 见第 3 节。 |
+
+**tooltip / legend / 坐标轴全局约定（统一在各 computed 顶部写成对象常量后复用，或在 `src/utils/constants.ts` 中导出）：**
+
+```ts
+export const ECHARTS_TOOLTIP = {
+  backgroundColor: 'rgba(15,23,42,0.92)',
+  borderColor: 'rgba(125,211,252,0.35)',
+  borderWidth: 1,
+  padding: 10,
+  textStyle: { color: '#e2e8f0', fontSize: 12 },
+} as const
+```
+
+---
+
+## 9. 字体 / 中文字体优先级
+
+在 `src/assets/styles/index.scss` 的 `body` 里把字体优先级调整为：
+
+```
+"PingFang SC", "Noto Sans SC", "Microsoft YaHei", "HarmonyOS Sans SC",
+Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif
+```
+
+以保证中文大屏在常见中文系统/浏览器下显示清晰。
+
+---
+
+## 10. 验收清单（按顺序核对，并手动在浏览器里检查一遍）
+
+- [x] 中心区域**不再是地图**，而是一张中心节点 + 8 个业务节点 + 流线的数据中枢图。
+- [x] 项目**不再依赖任何地图数据**，`plugins/echarts.ts` 不再 `registerMap` / 不再 `fetch('geo.datav.aliyun.com/...')`。
+- [x] `src/assets/styles/variables.scss` 中存在一套「以太国风科技蓝」变量并被其他样式引用。
+- [x] 页面无滚动条：`body` 或 `#app` 使用 `overflow: hidden; height: 100vh;`；`.dashboard` 使用 flex column 填满视口。
+- [x] 标题文案清晰：主标题包含「以太视图数据大屏」或「以太智能教学数据中心」；右上角时间显示正常。
+- [x] 指标卡片数字清晰有发光/趋势表达。
+- [x] 所有 ECharts 图表 resize 正常（使用 `v-chart` 已开启 autoresize）；缩小窗口时图表比例不失真。
+- [x] `hubChartOption` 的 tooltip 点击/悬停可显示节点名称、活跃度、状态说明。
+- [x] TypeScript 无错误：`tsc --noEmit` 或 `vue-tsc --noEmit -p tsconfig.app.json` 通过。
+- [x] `npm run lint` 通过；
+- [x] `npm run test:unit` 通过（若 `App.spec.ts` 里有 `vue-router` 注入需要保持）；
+- [x] `npm run build` 通过；
+- [x] 控制台无红色/黄色警告（除 ECharts 在 warn 级别可能的正常信息）。
+- [x] 文字不重叠、不溢出。
+- [x] 各图表之间的配色整体协调（青蓝 / 玉青 / 鎏金 / 冰蓝 / 浅紫灰）。
+
+---
+
+## 11. 保留 / 不改动的内容（避免破坏教学基线）
+
+以下内容尽量以「新增/修改小部分」为原则，不要大拆：
+
+- `BaseChart.vue` / `Loading.vue` / `EmptyState.vue` / `ErrorBoundary.vue`：保留现有行为，只在需要时在组件内部增加视觉（例如 `Loading` 的 spinner 颜色改成青蓝发光）。
+- `StatCard.vue`：保持 props 签名不变；内部样式升级即可。
+- `composables/useTheme.ts` / `useResize.ts`：保持行为；如需可以增加一个浅亮模式备用色。
+- `stores/counter.ts`：与本次美化无关，不改动。
+- `router/index.ts`：保持 `/` 路由指向 `Dashboard.vue`。
+
+---
+
+## 12. 完成后交付摘要（模板）
+
+在提交代码时，整理以下内容作为 commit message / PR 描述：
+
+- **修改了哪些文件：** 按路径逐条列出（例如 `src/plugins/echarts.ts`、`src/assets/styles/variables.scss`、`src/assets/styles/index.scss`、`src/views/Dashboard.vue`、`src/services/mock/dashboard.mock.ts`、`src/stores/dashboard.ts`、`src/types/chart.d.ts`、`src/utils/constants.ts`、`src/components/widgets/StatCard.vue`）。
+- **中心图替代地图后的设计思路：** cartesian2d + effectScatter 节点 + lines 流线 + scatter 中心枢纽，中心节点发光/脉冲，业务节点按 value 大小变化，颜色按 status 区分。
+- **「以太国风科技蓝」落到哪里：** 变量文件里的调色板（青蓝/玉青/鎏金/冰蓝）、页面多层径向渐变背景 + CSS 科技网格、面板的青蓝发光边框、鎏金小角、header 流光线条、ECharts 图表统一色板。
+- **已移除的地图依赖与代码：** `plugins/echarts.ts` 的 `MapChart/GeoComponent/registerMap/loadChinaMap`；`dashboard.mock.ts` 的 `regionalHeatmap` 改为 `hubNodes`；`stores/dashboard.ts` 中的对应字段；`Dashboard.vue` 的 `mapChartOption` 与地图面板标题/图标。
+- **已运行的验证命令与结果：** `npm run lint` ✅ / `npm run test:unit` ✅ / `npm run build` ✅。
+- **本地开发服务地址：** `http://localhost:5173/`。
+- **未完成事项：** 如「README 美化」「LICENSE 补充」「添加 E2E」等非本次改造项。
+
+---
+
+## 13. Git / 发布流程
+
+1. 新建本地分支：`git checkout -b feat/ruyi-blue-theme`。
+2. 把上述改造的文件按「插件 → 样式 → 数据层 → 视图层 → 测试」的顺序提交，每条 commit 使用中文描述（例如 `feat(echarts): 移除地图依赖`、`style(theme): 以太国风科技蓝色板`、`feat(dashboard): 以太数据中枢图替换地图`、`refactor(mock/store): hubNodes 替代 regionalHeatmap`、`style(card/stat-card): 发光边框/数字发光升级`、`style(charts): ECharts 图表统一色板`、`test(e2e): 同步 App.spec.ts` 等）。
+3. `git push origin feat/ruyi-blue-theme`，在 origin（`https://github.com/junzhe456/AetherView.git`）创建 PR，把上面第 12 节的摘要写在描述里。
+4. 本提示词同时保留在仓库 `docs/提示词/03....txt` 下，便于后续复用。
+
+---
+
+**最后提醒：** 本提示词不是功能 spec，它是「让已有可运行的教学大屏具备统一国风科技蓝视觉，并把地图替换为枢纽图」的实施说明书。不要因为加视觉就引入一堆第三方依赖；**CSS + ECharts 自身能力**是本次改造的主工具，保持项目轻量、可教学、可复现。
