@@ -4,7 +4,13 @@
 
 ## 项目预览
 
-![AetherView 以太视图数据大屏](docs/screenshots/dashboard-1920x1080.png)
+![核心指标与销售趋势](docs/screenshots/dashboard-metrics.png)
+
+顶部标题栏、核心指标卡片（销售额、用户数、项目进度、活跃度）、销售额趋势折线图、用户分布饼图。
+
+![以太数据中枢与实时监控](docs/screenshots/dashboard-hub.png)
+
+以太数据中枢（12 个业务节点联动图，使用 ECharts effectScatter + lines 渲染）与实时监控仪表盘。
 
 ## 项目简介
 
